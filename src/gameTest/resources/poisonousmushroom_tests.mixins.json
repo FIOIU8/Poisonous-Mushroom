@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "io.github.poisonousmushroom.testing.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ClientSmokeFrameMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

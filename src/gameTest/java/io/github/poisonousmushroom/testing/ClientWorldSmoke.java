@@ -1,6 +1,9 @@
 package io.github.poisonousmushroom.testing;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import io.github.poisonousmushroom.ModContent;
 import io.github.poisonousmushroom.PoisonousMushroom;
 import java.lang.reflect.Field;
@@ -12,7 +15,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -20,7 +25,7 @@ import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -31,10 +36,10 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11C;
 import org.lwjgl.system.MemoryStack;
 
 /** Small integrated-world fixture; deliberately goes through chunk/effect/crack packets and Minecraft rendering. */
@@ -60,9 +65,9 @@ public final class ClientWorldSmoke {
             game.createWorldOpenFlows().openWorld(WORLD, () -> { throw new IllegalStateException("Could not reopen client test world"); });
         } else {
             var settings = new LevelSettings(WORLD, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
-                new GameRules(), WorldDataConfiguration.DEFAULT);
+                new GameRules(net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS), WorldDataConfiguration.DEFAULT);
             game.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(123, false, false),
-                registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), game.screen);
+                registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), game.screen);
         }
     }
 
@@ -78,7 +83,7 @@ public final class ClientWorldSmoke {
             case LOADING -> {
                 game.options.hideGui = true;
                 onServer(game, player -> {
-                    var level = player.serverLevel();
+                    var level = player.level();
                     player.removeAllEffects();
                     for (BlockPos pos : BlockPos.betweenClosed(FEET.offset(-3, -1, -3), FEET.offset(3, 3, 4))) {
                         level.setBlockAndUpdate(pos, (pos.getY() == FLOOR.getY() ? Blocks.OBSIDIAN : Blocks.AIR).defaultBlockState());
@@ -88,7 +93,7 @@ public final class ClientWorldSmoke {
                     }
                     level.setBlockAndUpdate(NEAR, Blocks.DIAMOND_ORE.defaultBlockState());
                     level.setBlockAndUpdate(FAR, Blocks.DIAMOND_ORE.defaultBlockState());
-                    player.teleportTo(level, FEET.getX() + 0.5, FEET.getY(), FEET.getZ() + 0.5, 0, 3.4F);
+                    player.teleportTo(level, FEET.getX() + 0.5, FEET.getY(), FEET.getZ() + 0.5, java.util.Set.of(), 0, 3.4F, false);
                 });
                 enter(Phase.BASELINE);
             }
@@ -103,7 +108,10 @@ public final class ClientWorldSmoke {
                 if (game.player.hasEffect(ModContent.HEAVY) || ownerCrack(game) != null) return;
                 game.options.hideGui = false;
                 game.options.screenEffectScale().set(1.0);
-                onServer(game, player -> player.addEffect(new MobEffectInstance(ModContent.HALLUCINATION, 600, 0)));
+                onServer(game, player -> {
+                    player.addEffect(new MobEffectInstance(ModContent.HALLUCINATION, 600, 0));
+                    player.addEffect(new MobEffectInstance(ModContent.REACH, 600, 2));
+                });
                 game.setScreen(new MirrorFixture());
                 enter(Phase.MIRROR_SCREEN);
             }
@@ -116,29 +124,6 @@ public final class ClientWorldSmoke {
         if (phase == null || phase == Phase.DONE) return;
         Minecraft game = Minecraft.getInstance();
         if (game.player == null || game.level == null) return;
-        if (phase == Phase.MIRROR_SCREEN && game.player.hasEffect(ModContent.HALLUCINATION) && game.screen instanceof MirrorFixture fixture) {
-            int w = game.getWindow().getWidth(), h = game.getWindow().getHeight();
-            // Minecraft drains this queue immediately before swapping, after its final framebuffer blit.
-            RenderSystem.recordRenderCall(() -> {
-                if (phase != Phase.MIRROR_SCREEN) return;
-                try (MemoryStack memory = MemoryStack.stackPush()) {
-                    ByteBuffer pixel = memory.malloc(4);
-                    GL11C.glReadPixels(w / 4, h * 3 / 4, 1, 1, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixel);
-                    rgb(pixel, 255, 255, 0, "blue UI marker should be yellow on the left");
-                    GL11C.glReadPixels(w * 3 / 4, h * 3 / 4, 1, 1, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixel);
-                    rgb(pixel, 0, 255, 255, "red UI marker should be cyan on the right");
-                    assertMirroredText(game, w, h, memory);
-                }
-                if (++stableFrames >= 2) {
-                    assertMirroredClick(game, fixture);
-                    enter(Phase.DONE);
-                    PoisonousMushroom.LOGGER.info("POISONOUS MUSHROOM WORLD SMOKE PASSED: wall-hidden ore rendered within 5×5×5 only; owner received and cleared cracks; whole GUI and text mirrored/inverted with matching click coordinates");
-                    game.stop();
-                }
-            });
-            return;
-        }
-
         if (game.screen != null || !game.player.blockPosition().equals(FEET)
             || !game.level.getBlockState(FEET.offset(0, 1, 1)).is(Blocks.STONE)) return;
         if (phase == Phase.BASELINE && game.level.getBlockState(NEAR).is(Blocks.DIAMOND_ORE)) {
@@ -148,7 +133,7 @@ public final class ClientWorldSmoke {
             enter(Phase.NEAR_ORE);
         } else if (phase == Phase.NEAR_ORE && game.player.hasEffect(ModContent.PROSPECTING)) {
             if (cyanPixels(game) < 8) return;
-            onServer(game, player -> player.serverLevel().setBlockAndUpdate(NEAR, Blocks.AIR.defaultBlockState()));
+            onServer(game, player -> player.level().setBlockAndUpdate(NEAR, Blocks.AIR.defaultBlockState()));
             enter(Phase.FAR_ORE);
         } else if (phase == Phase.FAR_ORE && game.level.getBlockState(NEAR).isAir() && game.level.getBlockState(FAR).is(Blocks.DIAMOND_ORE)) {
             if (++stableFrames < 5) return;
@@ -161,6 +146,71 @@ public final class ClientWorldSmoke {
         }
     }
 
+    public static void afterPostEffect(Minecraft game) {
+        if (phase != Phase.MIRROR_SCREEN || game.player == null || !game.player.hasEffect(ModContent.HALLUCINATION)
+            || !game.player.hasEffect(ModContent.REACH)
+            || !(game.screen instanceof MirrorFixture fixture)) return;
+        RenderTarget target = game.getMainRenderTarget();
+        int w = target.width, h = target.height;
+        try (MemoryStack memory = MemoryStack.stackPush()) {
+            ByteBuffer pixel = memory.malloc(4);
+            ClientSmokeTest.readPixels(target, w / 4, h * 3 / 4, 1, 1, pixel);
+            rgb(pixel, 255, 255, 0, "blue UI marker should be yellow on the left");
+            ClientSmokeTest.readPixels(target, w * 3 / 4, h * 3 / 4, 1, 1, pixel);
+            rgb(pixel, 0, 255, 255, "red UI marker should be cyan on the right");
+            assertMirroredText(game, w, h, memory);
+        }
+        if (++stableFrames >= 2) {
+            assertMirroredClick(game, fixture);
+            game.setScreen(null); // NeoForge keyboard bindings only activate their movement context in-game.
+            assertReversedMovement(game);
+            assertExtendedArms(game);
+            enter(Phase.DONE);
+            PoisonousMushroom.LOGGER.info("POISONOUS MUSHROOM WORLD SMOKE PASSED: ore radius, owner cracks, mirrored GUI and text, click coordinates, reversed input and Reach III arms");
+            game.stop();
+        }
+    }
+
+    private static void assertReversedMovement(Minecraft game) {
+        var input = new KeyboardInput(game.options);
+        var forward = game.options.keyUp;
+        var right = game.options.keyRight;
+        boolean wasForward = forward.isDown(), wasRight = right.isDown();
+        try {
+            forward.setDown(true);
+            right.setDown(true);
+            input.tick();
+            var original = input.getMoveVector();
+            if (!input.keyPresses.forward() || !input.keyPresses.right() || original.x >= 0 || original.y <= 0) {
+                throw new IllegalStateException("Smoke fixture could not simulate forward and right movement");
+            }
+            ClientHooks.onMovementInputUpdate(game.player, input);
+            if (!input.keyPresses.backward() || !input.keyPresses.left() || input.keyPresses.forward() || input.keyPresses.right()
+                || input.getMoveVector().x != -original.x || input.getMoveVector().y != -original.y) {
+                throw new IllegalStateException("Hallucination did not reverse both axes of keyboard movement");
+            }
+        } finally {
+            forward.setDown(wasForward);
+            right.setDown(wasRight);
+        }
+    }
+
+    private static void assertExtendedArms(Minecraft game) {
+        var player = game.player;
+        var renderer = game.getEntityRenderDispatcher().getPlayerRenderer(player);
+        var state = renderer.createRenderState();
+        renderer.extractRenderState(player, state, 0);
+        var model = renderer.getModel();
+        model.setupAnim(state);
+        if (model.leftArm.yScale != 1.75F || model.rightArm.yScale != 1.75F) {
+            throw new IllegalStateException("Reach III did not stretch both arms in third person");
+        }
+        renderer.renderRightHand(new PoseStack(), new SubmitNodeStorage(), 0, player.getSkin().body().texturePath(), true, player);
+        if (model.rightArm.yScale != 1.75F) {
+            throw new IllegalStateException("Reach III did not stretch the first-person arm");
+        }
+    }
+
     private static void assertMirroredText(Minecraft game, int width, int height, MemoryStack memory) {
         var window = game.getWindow();
         double scaleX = (double)width / window.getGuiScaledWidth();
@@ -170,8 +220,8 @@ public final class ClientWorldSmoke {
         int stripWidth = (int)(game.font.width("UI TEST") * scaleX);
         int stripHeight = (int)(game.font.lineHeight * scaleY);
         ByteBuffer strip = memory.malloc(stripWidth * stripHeight * 4);
-        GL11C.glReadPixels(width - originalX - stripWidth, height - topY - stripHeight, stripWidth, stripHeight,
-            GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, strip);
+        ClientSmokeTest.readPixels(game.getMainRenderTarget(), width - originalX - stripWidth, height - topY - stripHeight,
+            stripWidth, stripHeight, strip);
         long dark = 0;
         for (int i = 0; i < strip.capacity(); i += 4) {
             if (unsigned(strip.get(i)) < 16 && unsigned(strip.get(i + 1)) < 16 && unsigned(strip.get(i + 2)) < 16) dark++;
@@ -182,14 +232,15 @@ public final class ClientWorldSmoke {
     private static void assertMirroredClick(Minecraft game, MirrorFixture fixture) {
         try {
             var move = MouseHandler.class.getDeclaredMethod("onMove", long.class, double.class, double.class);
-            var press = MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
+            var press = MouseHandler.class.getDeclaredMethod("onButton", long.class, MouseButtonInfo.class, int.class);
             move.setAccessible(true);
             press.setAccessible(true);
             var window = game.getWindow();
-            long handle = window.getWindow();
+            long handle = window.handle();
             move.invoke(game.mouseHandler, handle, window.getScreenWidth() * 0.25, window.getScreenHeight() * 0.25);
-            press.invoke(game.mouseHandler, handle, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_PRESS, 0);
-            press.invoke(game.mouseHandler, handle, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_RELEASE, 0);
+            var button = new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0);
+            press.invoke(game.mouseHandler, handle, button, GLFW.GLFW_PRESS);
+            press.invoke(game.mouseHandler, handle, button, GLFW.GLFW_RELEASE);
             if (Math.abs(fixture.clickX - window.getGuiScaledWidth() * 0.75) > 1) {
                 throw new IllegalStateException("A click in the mirrored left side must be received by the GUI's right side: " + fixture.clickX);
             }
@@ -201,10 +252,9 @@ public final class ClientWorldSmoke {
     private static int cyanPixels(Minecraft game) {
         var target = game.getMainRenderTarget();
         int width = target.width / 2, height = target.height / 2;
-        target.bindWrite(false);
         ByteBuffer pixels = org.lwjgl.system.MemoryUtil.memAlloc(width * height * 4);
         try {
-            GL11C.glReadPixels(target.width / 4, target.height / 4, width, height, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+            ClientSmokeTest.readPixels(target, target.width / 4, target.height / 4, width, height, pixels);
             int count = 0;
             for (int i = 0; i < pixels.capacity(); i += 4) {
                 if (unsigned(pixels.get(i)) < 100 && unsigned(pixels.get(i + 1)) > 212 && unsigned(pixels.get(i + 2)) > 205) count++;
@@ -250,8 +300,8 @@ public final class ClientWorldSmoke {
     private static final class MirrorFixture extends Screen {
         private double clickX = -1;
         MirrorFixture() { super(Component.literal("Mirror test")); }
-        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            clickX = mouseX;
+        @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            clickX = event.x();
             return true;
         }
         @Override public boolean isPauseScreen() { return false; }

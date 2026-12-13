@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import io.github.poisonousmushroom.ModContent;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -22,13 +23,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(PiglinAi.class)
 abstract class PiglinBarterMixin {
-    @Inject(method = "mobInteract", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/piglin/PiglinAi;holdInOffhand(Lnet/minecraft/world/entity/monster/piglin/Piglin;Lnet/minecraft/world/item/ItemStack;)V"))
-    private static void poisonousmushroom$rememberDirectTrader(Piglin piglin, Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> ci) {
+    @Inject(method = "mobInteract", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/piglin/PiglinAi;holdInOffhand(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/monster/piglin/Piglin;Lnet/minecraft/world/item/ItemStack;)V"))
+    private static void poisonousmushroom$rememberDirectTrader(ServerLevel level, Piglin piglin, Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> ci) {
         poisonousmushroom$rememberTrader(piglin, player);
     }
 
-    @Inject(method = "pickUpItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/piglin/PiglinAi;holdInOffhand(Lnet/minecraft/world/entity/monster/piglin/Piglin;Lnet/minecraft/world/item/ItemStack;)V"))
-    private static void poisonousmushroom$rememberThrower(Piglin piglin, ItemEntity item, CallbackInfo ci) {
+    @Inject(method = "pickUpItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/piglin/PiglinAi;holdInOffhand(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/monster/piglin/Piglin;Lnet/minecraft/world/item/ItemStack;)V"))
+    private static void poisonousmushroom$rememberThrower(ServerLevel level, Piglin piglin, ItemEntity item, CallbackInfo ci) {
         poisonousmushroom$rememberTrader(piglin, item.getOwner());
     }
 

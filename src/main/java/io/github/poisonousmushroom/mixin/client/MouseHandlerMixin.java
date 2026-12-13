@@ -18,14 +18,14 @@ abstract class MouseHandlerMixin {
     @Shadow @Final private Minecraft minecraft;
 
     // The OS cursor is not part of the framebuffer. Reflect UI hit-testing to keep it clickable.
-    @ModifyExpressionValue(method = {"onPress", "onScroll", "handleAccumulatedMovement", "xpos"},
+    @ModifyExpressionValue(method = {"getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D", "xpos"},
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/MouseHandler;xpos:D", opcode = Opcodes.GETFIELD))
     private double poisonousmushroom$mirrorUiX(double x) {
         return HallucinationPass.isMirroring(minecraft) ? minecraft.getWindow().getScreenWidth() - x : x;
     }
 
     @ModifyExpressionValue(method = "handleAccumulatedMovement",
-        at = @At(value = "FIELD", target = "Lnet/minecraft/client/MouseHandler;accumulatedDX:D", opcode = Opcodes.GETFIELD, ordinal = 1))
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MouseHandler;getScaledXPos(Lcom/mojang/blaze3d/platform/Window;D)D"))
     private double poisonousmushroom$mirrorUiDrag(double dx) {
         return HallucinationPass.isMirroring(minecraft) ? -dx : dx;
     }

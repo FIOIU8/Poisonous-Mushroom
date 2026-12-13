@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[4,)"
+loaderVersion="[10,)"
 license="All Rights Reserved"
 
 [[mods]]
@@ -18,13 +18,13 @@ config="poisonousmushroom.mixins.json"
 [[dependencies.poisonousmushroom]]
 modId="neoforge"
 type="required"
-versionRange="[${neo_version},21.2)"
+versionRange="[${neo_version},21.12)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.poisonousmushroom]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1]"
+versionRange="[1.21.11]"
 ordering="NONE"
 side="BOTH"

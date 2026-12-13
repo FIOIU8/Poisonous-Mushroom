@@ -1,17 +1,15 @@
 package io.github.poisonousmushroom.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 import io.github.poisonousmushroom.ModContent;
 import io.github.poisonousmushroom.PoisonousMushroom;
-import java.io.IOException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.LevelTargetBundle;
 
 /** An independent scene pass: runs after the scenery, HUD and screens have been composited. */
 public final class HallucinationPass {
-    private static PostChain chain;
-    private static int width;
-    private static int height;
+    private static final CrossFrameResourcePool TARGETS = new CrossFrameResourcePool(3);
     private static boolean failed;
 
     private HallucinationPass() {}
@@ -25,26 +23,17 @@ public final class HallucinationPass {
         return !failed && isActive(game);
     }
 
-    public static void render(Minecraft game, float time) {
+    public static void render(Minecraft game) {
         if (!isMirroring(game)) return;
         int nextWidth = game.getMainRenderTarget().width;
         int nextHeight = game.getMainRenderTarget().height;
         if (nextWidth <= 0 || nextHeight <= 0) return;
         try {
-            if (chain == null) {
-                chain = new PostChain(game.getTextureManager(), game.getResourceManager(), game.getMainRenderTarget(),
-                    PoisonousMushroom.id("shaders/post/hallucination.json"));
-            }
-            if (width != nextWidth || height != nextHeight) {
-                chain.resize(nextWidth, nextHeight);
-                width = nextWidth;
-                height = nextHeight;
-            }
-            RenderSystem.disableBlend();
-            RenderSystem.disableDepthTest();
-            RenderSystem.resetTextureMatrix();
-            chain.process(time);
-        } catch (IOException | RuntimeException exception) {
+            PostChain chain = game.getShaderManager().getPostChain(PoisonousMushroom.id("hallucination"), LevelTargetBundle.MAIN_TARGETS);
+            if (chain == null) throw new IllegalStateException("Missing hallucination post effect");
+            chain.process(game.getMainRenderTarget(), TARGETS);
+            TARGETS.endFrame();
+        } catch (RuntimeException exception) {
             close();
             failed = true;
             PoisonousMushroom.LOGGER.error("Could not render the mushroom hallucination shader; reload resource packs to retry.", exception);
@@ -52,11 +41,7 @@ public final class HallucinationPass {
     }
 
     static void close() {
-        if (chain != null) {
-            chain.close();
-            chain = null;
-            width = height = 0;
-        }
+        TARGETS.clear();
     }
 
     static void reset() {

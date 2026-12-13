@@ -11,7 +11,7 @@ import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.EnchantmentMenu;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.EnchantingTableBlock;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -23,7 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,8 +31,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Pig;
-import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -50,18 +49,46 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerSpawnPhantomsEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import static io.github.poisonousmushroom.ModContent.*;
 
 @Mod("poisonousmushroom_tests")
-@GameTestHolder(PoisonousMushroom.ID)
-@PrefixGameTestTemplate(false)
 public final class SurvivalGameTests {
+    private record Spec(String id, int ticks, java.util.function.Consumer<GameTestHelper> run) {}
+    private static final List<Spec> TESTS = List.of(
+        new Spec("brewing_tree", 100, SurvivalGameTests::brewingTree),
+        new Spec("mushroom_food_and_worldgen", 100, SurvivalGameTests::mushroomFoodAndWorldgen),
+        new Spec("reach_and_sizes", 100, SurvivalGameTests::reachAndSizes),
+        new Spec("diamond_and_blazing_protection", 100, SurvivalGameTests::diamondAndBlazingProtection),
+        new Spec("satiety_alertness_and_luck", 100, SurvivalGameTests::satietyAlertnessAndLuck),
+        new Spec("crushes_support_while_moving_on_same_block", 100, SurvivalGameTests::crushesSupportWhileMovingOnSameBlock),
+        new Spec("weight_resets_when_leaving_support", 100, SurvivalGameTests::weightResetsWhenLeavingSupport),
+        new Spec("growth_and_fire_trails", 120, SurvivalGameTests::growthAndFireTrails),
+        new Spec("piglin_remembers_the_actual_trader", 200, SurvivalGameTests::piglinRemembersTheActualTrader),
+        new Spec("misfortune_lowers_loot_and_enchantment_quality", 100, SurvivalGameTests::misfortuneLowersLootAndEnchantmentQuality),
+        new Spec("paralysis_slows_movement_and_use", 100, SurvivalGameTests::paralysisSlowsMovementAndUse),
+        new Spec("blazing_ignites_wool_and_other_fuel", 100, SurvivalGameTests::blazingIgnitesWoolAndOtherFuel)
+    );
+
+    public SurvivalGameTests(net.neoforged.bus.api.IEventBus bus) {
+        var functions = net.neoforged.neoforge.registries.DeferredRegister.create(Registries.TEST_FUNCTION, PoisonousMushroom.ID);
+        for (Spec spec : TESTS) functions.register(spec.id(), spec::run);
+        functions.register(bus);
+        bus.addListener(this::registerTests);
+    }
+
+    private void registerTests(net.neoforged.neoforge.event.RegisterGameTestsEvent event) {
+        var environment = event.registerEnvironment(PoisonousMushroom.id("survival_tests"),
+            new net.minecraft.gametest.framework.TestEnvironmentDefinition.AllOf());
+        for (Spec spec : TESTS) {
+            var id = PoisonousMushroom.id(spec.id());
+            var key = ResourceKey.create(Registries.TEST_FUNCTION, id);
+            var data = new net.minecraft.gametest.framework.TestData<>(environment, PoisonousMushroom.id("arena"), spec.ticks(), 0, true);
+            event.registerTest(id, new net.minecraft.gametest.framework.FunctionGameTestInstance(key, data));
+        }
+    }
     record Mix(Holder<Potion> base, Item ingredient, Holder<Potion> result) {}
 
-    @GameTest(template = "arena")
     public static void brewingTree(GameTestHelper test) {
         PotionBrewing recipes = test.getLevel().potionBrewing();
         for (Mix mix : List.of(new Mix(Potions.AWKWARD, MUSHROOM_ITEM.get(), P_HALLUCINATION),
@@ -82,7 +109,6 @@ public final class SurvivalGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "arena")
     public static void mushroomFoodAndWorldgen(GameTestHelper test) {
         Player player = mock(test);
         ItemStack mushroom = new ItemStack(MUSHROOM_ITEM.get());
@@ -93,14 +119,13 @@ public final class SurvivalGameTests {
         test.setBlock(substrate, Blocks.PODZOL);
         test.setBlock(substrate.above(), MUSHROOM.value());
         test.assertBlockPresent(MUSHROOM.value(), substrate.above());
-        var biome = test.getLevel().registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(net.minecraft.world.level.biome.Biomes.FOREST);
-        var patch = test.getLevel().registryAccess().registryOrThrow(Registries.PLACED_FEATURE)
-            .getHolderOrThrow(ResourceKey.create(Registries.PLACED_FEATURE, PoisonousMushroom.id("poisonous_mushroom_patch")));
+        var biome = test.getLevel().registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(net.minecraft.world.level.biome.Biomes.FOREST);
+        var patch = test.getLevel().registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
+            .getOrThrow(ResourceKey.create(Registries.PLACED_FEATURE, PoisonousMushroom.id("poisonous_mushroom_patch")));
         test.assertTrue(biome.value().getGenerationSettings().hasFeature(patch.value()), "Forest is missing the mushroom patch");
         test.succeed();
     }
 
-    @GameTest(template = "arena")
     public static void reachAndSizes(GameTestHelper test) {
         Player player = mock(test);
         double baseBlocks = player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
@@ -118,7 +143,7 @@ public final class SurvivalGameTests {
         close(test, player.getBbHeight(), 1, "Shrunk player height");
         close(test, player.getAttributeValue(Attributes.MOVEMENT_SPEED), baseSpeed * 2, "Shrunk player speed");
         Pig pig = test.spawn(EntityType.PIG, new BlockPos(3, 1, 3));
-        pig.hurt(test.getLevel().damageSources().playerAttack(player), 4);
+        pig.hurtServer(test.getLevel(), test.getLevel().damageSources().playerAttack(player), 4);
         close(test, pig.getHealth(), pig.getMaxHealth() - 2, "Shrunk attacker damage");
         apply(player, GROW, 0);
         test.assertTrue(!player.hasEffect(SHRINK), "Size effects must be mutually exclusive");
@@ -126,7 +151,7 @@ public final class SurvivalGameTests {
         close(test, player.getBbHeight(), 4, "Grown player height");
         close(test, player.getAttributeValue(Attributes.MOVEMENT_SPEED), baseSpeed / 2, "Grown player speed");
         Pig other = test.spawn(EntityType.PIG, new BlockPos(6, 1, 3));
-        other.hurt(test.getLevel().damageSources().playerAttack(player), 4);
+        other.hurtServer(test.getLevel(), test.getLevel().damageSources().playerAttack(player), 4);
         close(test, other.getHealth(), other.getMaxHealth() - 8, "Grown attacker damage");
         player.removeEffect(GROW);
         player.refreshDimensions(); // Vanilla updates the bounding box on the following entity tick.
@@ -134,52 +159,56 @@ public final class SurvivalGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "arena")
     public static void diamondAndBlazingProtection(GameTestHelper test) {
         Player player = mock(test);
         float health = player.getHealth();
         apply(player, DIAMOND_SKIN, 0);
-        test.assertTrue(!player.hurt(test.getLevel().damageSources().cactus(), 1), "Cactus damage must be canceled");
-        test.assertTrue(!player.hurt(test.getLevel().damageSources().sweetBerryBush(), 2), "Exactly one heart must be canceled");
+        test.assertTrue(!player.hurtServer(test.getLevel(), test.getLevel().damageSources().cactus(), 1), "Cactus damage must be canceled");
+        test.assertTrue(!player.hurtServer(test.getLevel(), test.getLevel().damageSources().sweetBerryBush(), 2), "Exactly one heart must be canceled");
         test.assertValueEqual(player.getDeltaMovement(), Vec3.ZERO, "Ignored damage should not knock the player back");
         close(test, player.getHealth(), health, "Health after ignored damage");
-        test.assertTrue(player.hurt(test.getLevel().damageSources().generic(), 3), "Diamond skin must not cancel a large hit");
+        test.assertTrue(player.hurtServer(test.getLevel(), test.getLevel().damageSources().generic(), 3), "Diamond skin must not cancel a large hit");
         close(test, player.getHealth(), health - 3, "Health after larger hit");
         Player fireproof = mock(test);
         apply(fireproof, BLAZING, 0);
-        test.assertTrue(!fireproof.hurt(test.getLevel().damageSources().lava(), 8), "Blazing must cancel lava damage");
+        test.assertTrue(!fireproof.hurtServer(test.getLevel(), test.getLevel().damageSources().lava(), 8), "Blazing must cancel lava damage");
         Sheep sheep = test.spawn(EntityType.SHEEP, new BlockPos(5, 1, 5));
-        sheep.hurt(test.getLevel().damageSources().playerAttack(fireproof), 1);
+        sheep.hurtServer(test.getLevel(), test.getLevel().damageSources().playerAttack(fireproof), 1);
         test.assertTrue(sheep.isOnFire(), "A living target should ignite on hit");
         Pig pig = test.spawn(EntityType.PIG, new BlockPos(8, 1, 8));
-        pig.hurt(test.getLevel().damageSources().playerAttack(fireproof), 20);
+        pig.hurtServer(test.getLevel(), test.getLevel().damageSources().playerAttack(fireproof), 20);
         test.assertItemEntityPresent(Items.COOKED_PORKCHOP, new BlockPos(8, 1, 8), 3.0);
         test.succeed();
     }
 
-    @GameTest(template = "arena")
     public static void satietyAlertnessAndLuck(GameTestHelper test) {
-        Player player = mock(test);
-        double mining = player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED);
-        double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        apply(player, ALERTNESS, 0);
-        close(test, player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED), mining * 1.5, "Alertness mining speed");
-        close(test, player.getAttributeValue(Attributes.MOVEMENT_SPEED), speed * 1.25, "Alertness movement speed");
-        PlayerSpawnPhantomsEvent spawn = NeoForge.EVENT_BUS.post(new PlayerSpawnPhantomsEvent(player, 3));
-        test.assertValueEqual(spawn.getResult(), PlayerSpawnPhantomsEvent.Result.DENY, "Personal phantom spawn result");
-        apply(player, SATIETY, 0);
-        player.getFoodData().setExhaustion(0);
-        player.causeFoodExhaustion(4);
-        close(test, player.getFoodData().getExhaustionLevel(), 0.6, "Satiety exhaustion cost");
-        player.setHealth(19);
-        for (int i = 0; i < 10; i++) player.getFoodData().tick(player);
-        close(test, player.getFoodData().getExhaustionLevel(), 1.35, "Natural regeneration exhaustion cost");
-        apply(player, MISFORTUNE, 0);
-        close(test, player.getLuck(), -20, "Effective fishing and loot luck");
-        test.succeed();
+        ServerPlayer player = test.makeMockServerPlayerInLevel();
+        try {
+            player.getAbilities().invulnerable = false;
+            double mining = player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED);
+            double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            apply(player, ALERTNESS, 0);
+            close(test, player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED), mining * 1.5, "Alertness mining speed");
+            close(test, player.getAttributeValue(Attributes.MOVEMENT_SPEED), speed * 1.25, "Alertness movement speed");
+            PlayerSpawnPhantomsEvent spawn = NeoForge.EVENT_BUS.post(new PlayerSpawnPhantomsEvent(player, 3));
+            test.assertValueEqual(spawn.getResult(), PlayerSpawnPhantomsEvent.Result.DENY, "Personal phantom spawn result");
+            apply(player, SATIETY, 0);
+            player.getFoodData().setSaturation(5);
+            player.causeFoodExhaustion(26);
+            player.getFoodData().tick(player);
+            close(test, player.getFoodData().getSaturationLevel(), 5, "Satiety prevents the first exhaustion payment");
+            player.setHealth(19);
+            for (int i = 0; i < 10; i++) player.getFoodData().tick(player);
+            player.getFoodData().tick(player);
+            close(test, player.getFoodData().getSaturationLevel(), 4, "Regeneration exhaustion still accumulates");
+            apply(player, MISFORTUNE, 0);
+            close(test, player.getLuck(), -20, "Effective fishing and loot luck");
+            test.succeed();
+        } finally {
+            test.getLevel().getServer().getPlayerList().remove(player);
+        }
     }
 
-    @GameTest(template = "arena")
     public static void crushesSupportWhileMovingOnSameBlock(GameTestHelper test) {
         ServerPlayer player = test.makeMockServerPlayerInLevel();
         try {
@@ -208,7 +237,6 @@ public final class SurvivalGameTests {
         }
     }
 
-    @GameTest(template = "arena")
     public static void weightResetsWhenLeavingSupport(GameTestHelper test) {
         ServerPlayer player = test.makeMockServerPlayerInLevel();
         try {
@@ -244,7 +272,6 @@ public final class SurvivalGameTests {
         }
     }
 
-    @GameTest(template = "arena", timeoutTicks = 120)
     public static void growthAndFireTrails(GameTestHelper test) {
         ServerPlayer player = test.makeMockServerPlayerInLevel();
         try {
@@ -275,13 +302,13 @@ public final class SurvivalGameTests {
             test.setBlock(ice, Blocks.ICE);
             test.setBlock(water, Blocks.WATER);
             test.setBlock(wood, Blocks.OAK_LOG);
-            GameRules.BooleanValue fire = test.getLevel().getGameRules().getRule(GameRules.RULE_DOFIRETICK);
-            boolean previous = fire.get();
-            fire.set(true, null);
+            var rules = test.getLevel().getGameRules();
+            int previous = rules.get(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER);
+            rules.set(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, -1, null);
             try {
                 for (int tick = 0; tick < 10; tick++) step(player);
             } finally {
-                fire.set(previous, null);
+                rules.set(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, previous, null);
             }
             test.assertBlockPresent(Blocks.WATER, ice);
             test.assertBlockPresent(Blocks.AIR, water);
@@ -292,13 +319,12 @@ public final class SurvivalGameTests {
         }
     }
 
-    @GameTest(template = "arena", timeoutTicks = 200)
     public static void piglinRemembersTheActualTrader(GameTestHelper test) {
         Piglin piglin = test.spawn(EntityType.PIGLIN, new BlockPos(5, 1, 5));
         Player trader = mock(test);
         apply(trader, MISFORTUNE, 0);
         trader.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLD_INGOT));
-        test.assertValueEqual(PiglinAi.mobInteract(piglin, trader, InteractionHand.MAIN_HAND), InteractionResult.CONSUME, "Piglin accepts gold");
+        test.assertTrue(PiglinAi.mobInteract(test.getLevel(), piglin, trader, InteractionHand.MAIN_HAND).consumesAction(), "Piglin accepts gold");
         test.assertTrue(piglin.getExistingData(UNLUCKY_BARTER).orElse(false), "Unluck belongs to the trader, not a nearby player");
         trader.removeEffect(MISFORTUNE);
         test.succeedWhen(() -> {
@@ -308,7 +334,6 @@ public final class SurvivalGameTests {
         });
     }
 
-    @GameTest(template = "arena")
     public static void misfortuneLowersLootAndEnchantmentQuality(GameTestHelper test) {
         Player player = mock(test);
         var level = test.getLevel();
@@ -338,7 +363,7 @@ public final class SurvivalGameTests {
         }
         NeoForge.EVENT_BUS.post(new BlockDropsEvent(level, leaf, Blocks.OAK_LEAVES.defaultBlockState(), null, leafDrops, player, ItemStack.EMPTY));
         test.assertTrue(leafDrops.size() > 10 && leafDrops.size() < 75, "Oak leaves should lose about 80% of natural drops");
-        var zombie = EntityType.ZOMBIE.create(level);
+        var zombie = EntityType.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
         NeoForge.EVENT_BUS.post(new LivingDropsEvent(zombie, level.damageSources().playerAttack(player), mobDrops, true));
         test.assertTrue(mobDrops.size() > 60 && mobDrops.size() < 140, "Mob drop stacks should have a 50% survival chance");
         test.assertTrue(mobDrops.stream().allMatch(item -> item.getItem().getCount() == 3), "Remaining drops should be halved");
@@ -360,7 +385,6 @@ public final class SurvivalGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "arena")
     public static void paralysisSlowsMovementAndUse(GameTestHelper test) {
         Player player = mock(test);
         double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
@@ -388,13 +412,12 @@ public final class SurvivalGameTests {
         test.succeed();
     }
 
-    @GameTest(template = "arena")
     public static void blazingIgnitesWoolAndOtherFuel(GameTestHelper test) {
         ServerPlayer player = test.makeMockServerPlayerInLevel();
-        GameRules.BooleanValue fire = test.getLevel().getGameRules().getRule(GameRules.RULE_DOFIRETICK);
-        boolean previous = fire.get();
+        var rules = test.getLevel().getGameRules();
+        int previous = rules.get(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER);
         try {
-            fire.set(true, null);
+            rules.set(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, -1, null);
             apply(player, BLAZING, 0);
             var fuels = List.of(Blocks.RED_WOOL, Blocks.BLUE_CARPET, Blocks.OAK_LEAVES, Blocks.BOOKSHELF);
             BlockPos feet = new BlockPos(5, 2, 5);
@@ -417,7 +440,7 @@ public final class SurvivalGameTests {
             }
             test.succeed();
         } finally {
-            fire.set(previous, null);
+            rules.set(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, previous, null);
             test.getLevel().getServer().getPlayerList().remove(player);
         }
     }

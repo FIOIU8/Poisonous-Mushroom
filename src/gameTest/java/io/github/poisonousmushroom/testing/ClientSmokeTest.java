@@ -1,22 +1,31 @@
 package io.github.poisonousmushroom.testing;
 
+import com.mojang.blaze3d.opengl.GlDevice;
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import io.github.poisonousmushroom.PoisonousMushroom;
-import java.io.IOException;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.PostChain;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.blaze3d.validation.ValidationGpuDevice;
+import net.neoforged.neoforge.client.blaze3d.validation.ValidationGpuTexture;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL30C;
 import org.lwjgl.system.MemoryStack;
 
 /** Dev-only test: render the real post-chain, inspect pixels, then quit automatically. */
@@ -30,7 +39,7 @@ public final class ClientSmokeTest {
         if (done || !Boolean.getBoolean("poisonousmushroom.clientSmoke")) return;
         Minecraft game = Minecraft.getInstance();
         if (!hidden) {
-            GLFW.glfwHideWindow(game.getWindow().getWindow());
+            GLFW.glfwHideWindow(game.getWindow().handle());
             hidden = true;
         }
         if (!game.isGameLoadFinished()) return;
@@ -47,37 +56,56 @@ public final class ClientSmokeTest {
     }
 
     private static void verifyPostChain(Minecraft game, int width, int height) {
-        TextureTarget target = new TextureTarget(width, height, false, Minecraft.ON_OSX);
-        try (PostChain chain = new PostChain(game.getTextureManager(), game.getResourceManager(), target,
-            PoisonousMushroom.id("shaders/post/hallucination.json")); MemoryStack memory = MemoryStack.stackPush()) {
-            chain.resize(width, height);
-            target.bindWrite(true);
-            GL11C.glClearColor(1, 0, 0, 1);
-            GL11C.glClear(GL11C.GL_COLOR_BUFFER_BIT);
-            RenderSystem.enableScissor(width / 2, 0, width - width / 2, height);
-            GL11C.glClearColor(0, 0, 1, 1);
-            GL11C.glClear(GL11C.GL_COLOR_BUFFER_BIT);
-            RenderSystem.disableScissor();
-            RenderSystem.disableBlend();
-            RenderSystem.disableDepthTest();
-            chain.process(0);
-            target.bindWrite(true);
+        TextureTarget target = new TextureTarget("Hallucination test", width, height, false);
+        try (NativeImage image = new NativeImage(width, height, false); MemoryStack memory = MemoryStack.stackPush()) {
+            for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                image.setPixel(x, y, x < width / 2 ? 0xffff0000 : 0xff0000ff);
+            }
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(target.getColorTexture(), image);
             ByteBuffer pixel = memory.malloc(4);
-            GL11C.glReadPixels(2, 2, 1, 1, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixel);
+            readPixels(target, 2, 2, 1, 1, pixel);
+            checkRgb(pixel, 255, 0, 0, "source left half must be red");
+            readPixels(target, width - 3, 2, 1, 1, pixel);
+            checkRgb(pixel, 0, 0, 255, "source right half must be blue");
+            PostChain chain = game.getShaderManager().getPostChain(PoisonousMushroom.id("hallucination"), LevelTargetBundle.MAIN_TARGETS);
+            if (chain == null) throw new IllegalStateException("Failed loading hallucination shader");
+            chain.process(target, GraphicsResourceAllocator.UNPOOLED);
+            readPixels(target, 2, 2, 1, 1, pixel);
             checkRgb(pixel, 255, 255, 0, "blue right half must appear yellow on the left");
-            GL11C.glReadPixels(width - 3, 2, 1, 1, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixel);
+            readPixels(target, width - 3, 2, 1, 1, pixel);
             checkRgb(pixel, 0, 255, 255, "red left half must appear cyan on the right");
-        } catch (IOException exception) {
-            throw new IllegalStateException("Failed loading hallucination shader", exception);
         } finally {
             target.destroyBuffers();
-            game.getMainRenderTarget().bindWrite(true);
         }
     }
 
+    static void readPixels(RenderTarget target, int x, int y, int width, int height, ByteBuffer pixels) {
+        var gpu = RenderSystem.getDevice();
+        var gl = (GlDevice) (gpu instanceof ValidationGpuDevice validator ? validator.getRealDevice() : gpu);
+        int fbo = ((GlTexture) unwrap(target.getColorTexture())).getFbo(gl.directStateAccess(), unwrap(target.getDepthTexture()));
+        int previous = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
+        int previousRowLength = GL11C.glGetInteger(GL11C.GL_PACK_ROW_LENGTH);
+        GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, fbo);
+        GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, width);
+        try {
+            GL11C.glReadPixels(x, y, width, height, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+        } finally {
+            GL11C.glPixelStorei(GL11C.GL_PACK_ROW_LENGTH, previousRowLength);
+            GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, previous);
+        }
+    }
+
+    private static GpuTexture unwrap(GpuTexture texture) {
+        return texture instanceof ValidationGpuTexture validation ? validation.getRealTexture() : texture;
+    }
+
     private static void checkRgb(ByteBuffer pixel, int r, int g, int b, String message) {
-        if (Math.abs(Byte.toUnsignedInt(pixel.get(0)) - r) > 3 || Math.abs(Byte.toUnsignedInt(pixel.get(1)) - g) > 3
-            || Math.abs(Byte.toUnsignedInt(pixel.get(2)) - b) > 3) throw new IllegalStateException(message);
+        int actualR = Byte.toUnsignedInt(pixel.get(0));
+        int actualG = Byte.toUnsignedInt(pixel.get(1));
+        int actualB = Byte.toUnsignedInt(pixel.get(2));
+        if (Math.abs(actualR - r) > 3 || Math.abs(actualG - g) > 3 || Math.abs(actualB - b) > 3) {
+            throw new IllegalStateException(message + "; got RGB " + actualR + ", " + actualG + ", " + actualB);
+        }
     }
 }
 

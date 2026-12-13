@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -101,7 +101,7 @@ public final class SurvivalEvents {
                 ItemStack raw = drop.getItem();
                 if (!raw.is(RAW_MEATS)) continue;
                 SingleRecipeInput input = new SingleRecipeInput(raw);
-                level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, level).ifPresent(recipe -> {
+                level.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, level).ifPresent(recipe -> {
                     ItemStack cooked = recipe.value().assemble(input, level.registryAccess());
                     if (!cooked.isEmpty()) drop.setItem(cooked.copyWithCount(raw.getCount()));
                 });
@@ -134,7 +134,7 @@ public final class SurvivalEvents {
             clearTrail(player);
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         TrailState trail = TRAILS.computeIfAbsent(player, ignored -> new TrailState(level));
         if (trail.level != level) {
             clearTrail(player);
@@ -223,7 +223,7 @@ public final class SurvivalEvents {
     }
 
     private static void growTrail(ServerPlayer player, BlockPos feet) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         int remaining = 3;
         // Pick a few nearby positions per footprint instead of fertilizing an entire farm every tick.
         for (int trial = 0; trial < 12 && remaining > 0; trial++) {
@@ -262,14 +262,14 @@ public final class SurvivalEvents {
         int meltBudget = 2;
         int evaporationBudget = 1;
         boolean mayIgnite = player.onGround() && !player.isInWaterOrRain() && moved
-            && level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
+            && level.canSpreadFireAround(feet);
         for (BlockPos candidate : BlockPos.withinManhattan(feet, 2, 1, 2)) {
             if (!canModify(player, candidate)) continue;
             BlockPos pos = candidate.immutable();
             BlockState block = level.getBlockState(pos);
             if (meltBudget > 0 && isIce(block)) {
                 BlockState melt = (block.is(Blocks.BLUE_ICE) ? Blocks.PACKED_ICE : block.is(Blocks.PACKED_ICE) ? Blocks.ICE
-                    : level.dimensionType().ultraWarm() ? Blocks.AIR : Blocks.WATER).defaultBlockState();
+                    : level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos) ? Blocks.AIR : Blocks.WATER).defaultBlockState();
                 if (changeEnvironment(player, pos, melt, Direction.UP)) meltBudget--;
             } else if (evaporationBudget > 0 && block.is(Blocks.WATER) && block.getFluidState().is(FluidTags.WATER)
                 && level.isEmptyBlock(pos.above()) && changeEnvironment(player, pos, Blocks.AIR.defaultBlockState(), Direction.UP)) {
@@ -282,7 +282,7 @@ public final class SurvivalEvents {
     }
 
     private static boolean igniteAdjacent(ServerPlayer player, BlockPos feet, BlockPos fuel, BlockState state) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         boolean tagged = state.is(KINDLING);
         for (Direction face : IGNITION_FACES) {
             if (!tagged && !state.isFlammable(level, fuel, face)) continue;
@@ -306,12 +306,12 @@ public final class SurvivalEvents {
     }
 
     private static boolean canModify(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         return !level.isOutsideBuildHeight(pos) && level.hasChunkAt(pos) && level.mayInteract(player, pos);
     }
 
     private static boolean changeEnvironment(ServerPlayer player, BlockPos pos, BlockState result, Direction side) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         if (!canModify(player, pos) || !result.canSurvive(level, pos)) return false;
         BlockSnapshot original = BlockSnapshot.create(level.dimension(), level, pos);
         if (!level.setBlock(pos, result, Block.UPDATE_KNOWN_SHAPE)) return false;

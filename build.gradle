@@ -32,7 +32,7 @@ neoForge {
         clientSmoke {
             client()
             sourceSet = sourceSets.gameTest
-            gameDirectory = file('run/client-smoke')
+            gameDirectory = file('run/client-smoke-1.21.11')
             systemProperty 'poisonousmushroom.clientSmoke', 'true'
         }
         server { server(); gameDirectory = file('run/server'); programArgument '--nogui' }
@@ -40,7 +40,7 @@ neoForge {
             type = 'gameTestServer'
             sourceSet = sourceSets.gameTest
             gameDirectory = file('run/gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            programArguments.addAll('--tests', mod_id + ':*')
         }
     }
     mods {

@@ -3,7 +3,11 @@ package io.github.poisonousmushroom.client;
 import io.github.poisonousmushroom.ModContent;
 import io.github.poisonousmushroom.PoisonousMushroom;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.util.context.ContextKey;
+import io.github.poisonousmushroom.mixin.client.ClientInputAccessor;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
@@ -11,35 +15,34 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 @EventBusSubscriber(modid = PoisonousMushroom.ID, value = Dist.CLIENT)
 public final class ClientEffects {
+    public static final ContextKey<Float> ARM_SCALE = new ContextKey<>(PoisonousMushroom.id("arm_scale"));
     private ClientEffects() {}
 
     @SubscribeEvent
     public static void modifyMovement(MovementInputUpdateEvent event) {
-        Input input = event.getInput();
+        var input = event.getInput();
         var player = event.getEntity();
+        var keys = input.keyPresses;
+        float scale = 1;
         if (player.hasEffect(ModContent.PARALYSIS) && (player.getAbilities().flying || player.isPassenger())) {
-            input.forwardImpulse *= 0.10F;
-            input.leftImpulse *= 0.10F;
+            scale = 0.10F;
             // Boats consume digital steering, rather than the movement impulses.
-            if (player.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat && player.tickCount % 4 != 0) {
-                input.up = input.down = input.left = input.right = false;
+            if (player.getVehicle() instanceof AbstractBoat && player.tickCount % 4 != 0) {
+                keys = new Input(false, false, false, false, keys.jump(), keys.shift(), keys.sprint());
             }
         }
-        if (!player.hasEffect(ModContent.HALLUCINATION)) return;
-        input.forwardImpulse = -input.forwardImpulse;
-        input.leftImpulse = -input.leftImpulse;
-        boolean up = input.up;
-        boolean left = input.left;
-        input.up = input.down;
-        input.down = up;
-        input.left = input.right;
-        input.right = left;
+        if (player.hasEffect(ModContent.HALLUCINATION)) {
+            scale = -scale;
+            keys = new Input(keys.backward(), keys.forward(), keys.right(), keys.left(), keys.jump(), keys.shift(), keys.sprint());
+        }
+        input.keyPresses = keys;
+        if (scale != 1) ((ClientInputAccessor) input).poisonousmushroom$setMoveVector(input.getMoveVector().scale(scale));
     }
 
     @SubscribeEvent
@@ -50,8 +53,8 @@ public final class ClientEffects {
     }
 
     @SubscribeEvent
-    public static void renderOres(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) OreVision.draw(event);
+    public static void renderOres(RenderLevelStageEvent.AfterEntities event) {
+        OreVision.draw();
     }
 
     public static double turnMultiplier(LivingEntity player) {
@@ -65,11 +68,16 @@ public final class ClientEffects {
         return reach == null ? 1.0F : 1.0F + 0.25F * Math.min(reach.getAmplifier() + 1, 3);
     }
 
+    public static float renderArmScale(AvatarRenderState state) {
+        Float scale = state.getRenderData(ARM_SCALE);
+        return scale == null ? 1 : scale;
+    }
+
     @EventBusSubscriber(modid = PoisonousMushroom.ID, value = Dist.CLIENT)
     public static final class ReloadListeners {
         @SubscribeEvent
-        public static void register(RegisterClientReloadListenersEvent event) {
-            event.registerReloadListener((ResourceManagerReloadListener) resources -> HallucinationPass.reset());
+        public static void register(AddClientReloadListenersEvent event) {
+            event.addListener(PoisonousMushroom.id("hallucination_reload"), (ResourceManagerReloadListener) resources -> HallucinationPass.reset());
         }
     }
 }

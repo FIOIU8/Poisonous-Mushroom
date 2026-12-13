@@ -19,7 +19,9 @@ json(`${assets}/models/block/poisonous_mushroom`, {
 json(`${assets}/models/item/poisonous_mushroom`, {
   parent: 'minecraft:item/generated', textures: { layer0: `${id}:block/poisonous_mushroom` },
 });
-json(`${root}/pack.mcmeta`, { pack: { pack_format: 34, description: 'Poisonous Mushroom • Survival Alchemy' } });
+json(`${assets}/items/poisonous_mushroom`, {
+  model: { type: 'minecraft:model', model: `${id}:item/poisonous_mushroom` },
+});
 json(`${data}/loot_table/blocks/poisonous_mushroom`, {
   type: 'minecraft:block', pools: [{ rolls: 1, entries: [{ type: 'minecraft:item', name: block }], conditions: [{ condition: 'minecraft:survives_explosion' }] }],
 });
@@ -90,27 +92,28 @@ json(`${data}/advancement/foraging`, {
   }, criteria: { mushroom: { trigger: 'minecraft:inventory_changed', conditions: { items: [{ items: block }] } } },
 });
 
-json(`${assets}/shaders/post/hallucination`, {
-  targets: ['mushroom_swap'], passes: [
-    { name: `${id}:hallucination`, intarget: 'minecraft:main', outtarget: 'mushroom_swap' },
-    { name: 'blit', intarget: 'mushroom_swap', outtarget: 'minecraft:main' },
+json(`${assets}/post_effect/hallucination`, {
+  targets: { swap: {} }, passes: [
+    {
+      vertex_shader: 'minecraft:core/screenquad', fragment_shader: `${id}:post/hallucination`,
+      inputs: [{ sampler_name: 'In', target: 'minecraft:main' }], output: 'swap',
+    },
+    {
+      vertex_shader: 'minecraft:core/screenquad', fragment_shader: 'minecraft:post/blit',
+      inputs: [{ sampler_name: 'In', target: 'swap' }],
+      uniforms: { BlitConfig: [{ name: 'ColorModulate', type: 'vec4', value: [1, 1, 1, 1] }] },
+      output: 'minecraft:main',
+    },
   ],
 });
-json(`${assets}/shaders/program/hallucination`, {
-  blend: { func: 'add', srcrgb: 'one', dstrgb: 'zero' }, vertex: 'blit', fragment: `${id}:hallucination`,
-  attributes: ['Position'], samplers: [{ name: 'DiffuseSampler' }], uniforms: [
-    { name: 'ProjMat', type: 'matrix4x4', count: 16, values: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
-    { name: 'OutSize', type: 'float', count: 2, values: [1,1] },
-  ],
-});
-file(`${assets}/shaders/program/hallucination.fsh`, `#version 150
+file(`${assets}/shaders/post/hallucination.fsh`, `#version 330
 
-uniform sampler2D DiffuseSampler;
+uniform sampler2D InSampler;
 in vec2 texCoord;
 out vec4 fragColor;
 
 void main() {
-    vec4 scene = texture(DiffuseSampler, vec2(1.0 - texCoord.x, texCoord.y));
+    vec4 scene = texture(InSampler, vec2(1.0 - texCoord.x, texCoord.y));
     fragColor = vec4(vec3(1.0) - scene.rgb, scene.a);
 }
 `);

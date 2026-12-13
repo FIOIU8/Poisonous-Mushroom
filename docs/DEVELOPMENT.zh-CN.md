@@ -13,7 +13,7 @@
 | 运行图形客户端自检 | `./gradlew runClientSmoke` | `.\gradlew.bat runClientSmoke` |
 | 启动开发客户端 | `./gradlew runClient` | `.\gradlew.bat runClient` |
 
-首个预览版的产物是 `build/libs/poisonousmushroom-0.0.1-preview.jar`，不包含测试模组和测试场地。专用服务器测试覆盖酿造、世界生成、伤害、方块破坏、环境效果和掉落物。客户端自检需要图形环境，会检查整屏镜像、隔墙探矿和超重裂纹等表现；发布工作流不会运行这项图形测试。
+本分支适配 Minecraft 1.21.11，使用 NeoForge 21.11.48 构建。预览版产物为 `build/libs/poisonousmushroom-0.0.2-preview.jar`，不包含测试模组和测试场地。专用服务器测试覆盖酿造、世界生成、伤害、方块破坏、环境效果和掉落物。客户端自检需要图形环境，在 `run/client-smoke-1.21.11` 下使用独立测试世界，检查整屏镜像、隔墙探矿和超重裂纹；发布工作流不会运行这项图形测试。
 
 开发世界开启指令后，可以直接测试效果：
 
@@ -40,15 +40,15 @@
 
 [发布工作流](../.github/workflows/release.yml)会在拉取请求或推送 `main` 分支时构建和测试。推送 `v*` 标签也会运行同一套检查；仅当测试通过且标签等于 `v` 加 `gradle.properties` 中的 `mod_version` 时，才会创建发行版并附上通过测试的模组文件。带 `-preview` 等后缀的版本会标为预发行版，不会成为最新正式版。
 
-首次发布时，先在 GitHub 创建空仓库，把仓库的克隆地址设为 `origin`。确认已启用 GitHub Actions，且仓库或组织策略允许发布任务使用 `contents: write` 权限。工作流使用 GitHub 提供的内置令牌，不需要配置个人令牌或仓库密钥。
+确认已启用 GitHub Actions，且仓库或组织策略允许发布任务使用 `contents: write` 权限。工作流使用 GitHub 提供的内置令牌，不需要配置个人令牌或仓库密钥。
+
+发布 1.21.11 预览版时，确认 `origin` 指向项目仓库，并在创建标签前切换到要发布的提交：
 
 ```bash
-git remote add origin '在这里填入仓库克隆地址'
-git push -u origin main
-git push origin v0.0.1-preview
+git tag -a v0.0.2-preview -m "Poisonous Mushroom 0.0.2-preview"
+git push origin main
+git push origin v0.0.2-preview
 ```
-
-如果已有正确的 `origin`，跳过第一条命令。以上命令假定首发标签已在本地创建。如果当前克隆没有该标签，先确认已切换到要发布的提交，再用 `git tag -a v0.0.1-preview -m "Poisonous Mushroom 0.0.1-preview"` 创建并推送。
 
 后续发布时，修改并提交 `mod_version`，为该提交添加对应的 `v<版本>` 标签，再分别推送分支和指定标签。在工作流页面查看失败原因，到发行版页面确认附件。若只是外部服务异常，排除后可以重跑；若需要修改标签对应的源码，请发布新版本，不要移动已发布的标签。
 

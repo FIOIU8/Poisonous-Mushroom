@@ -5,15 +5,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.BlockGetter;
 
-public final class PoisonMushroomBlock extends BushBlock {
+public final class PoisonMushroomBlock extends VegetationBlock {
     public static final MapCodec<PoisonMushroomBlock> CODEC = simpleCodec(PoisonMushroomBlock::new);
     private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 9, 13);
 

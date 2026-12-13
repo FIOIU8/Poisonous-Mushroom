@@ -7,12 +7,12 @@
 A Minecraft Java Edition survival mod built around a wild mushroom with an unusual side effect. Eating it causes hallucinations. Brewing it turns that same effect into the base for potions that let you see ores through walls, change size, or set nearby blocks on fire.
 
 > [!WARNING]
-> **Preview release (`0.0.1-preview`).** Back up your world before installing the mod in an existing save.
+> **Preview version (`0.0.2-preview`).** Back up your world before installing the mod or upgrading an existing save to Minecraft 1.21.11. The `v0.0.1-preview` build is for Minecraft 1.21.1 only.
 
 ## Installation
 
-1. Use **Minecraft Java Edition 1.21.1**, **NeoForge 21.1.268 or newer in the 21.1 series**, and **Java 21**.
-2. On the repository's GitHub page, open **Releases**, select `v0.0.1-preview`, and download `poisonousmushroom-0.0.1-preview.jar` from **Assets**. The source archives are not installable mods.
+1. Use **Minecraft Java Edition 1.21.11**, **NeoForge 21.11.48 or newer in the 21.11 series**, and **Java 21**.
+2. Use `poisonousmushroom-0.0.2-preview.jar`. Once `v0.0.2-preview` is published, it will be under **Assets** on the GitHub release page. Until then, build it from source using the developer guide below. Source archives are not installable mods.
 3. Put the JAR in your instance's `mods/` folder. For multiplayer, install the same JAR on the server and every client. No additional content mods are required.
 
 ## Find your first mushroom
@@ -46,7 +46,7 @@ Make an **Awkward Potion** with a **Nether Wart** and a **Water Bottle**, then a
 ## Survival notes
 
 - **Overweight:** Visible cracks, break sounds, and particles work like mining. Bedrock and block entities such as chests are protected. The held tool still determines whether the block drops loot.
-- **Blazing:** If `doFireTick` is disabled, you won't leave fires behind. Ice still melts and water with air above it can still evaporate. It does not drain waterlogged blocks.
+- **Blazing:** Ignition respects the world's `minecraft:fire_spread_radius_around_player` rule. Ice melting and evaporation of water with air above it are independent of this rule. Waterlogged blocks are not drained.
 - **Size changes:** Shrinking and Growth cancel each other. Leave room before growing or letting Shrinking expire.
 - **Prospecting:** The effect only scans loaded chunks and does not change ore blocks.
 - **Misfortune:** Enchanting offers are weaker, but enchanting costs stay the same. Oak leaves harvested with shears are not subject to the drop penalty. Piglin barter luck is determined when the gold is handed over or picked up.

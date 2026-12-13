@@ -16,6 +16,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.Consumables;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -38,7 +40,7 @@ public final class ModContent {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> UNLUCKY_BARTER = ATTACHMENTS.register(
-        "unlucky_barter", () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+        "unlucky_barter", () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL.fieldOf("unlucky")).build());
 
     public static final TagKey<Block> ORES = TagKey.create(Registries.BLOCK, id("prospectable_ores"));
     public static final TagKey<Block> KINDLING = TagKey.create(Registries.BLOCK, id("kindling"));
@@ -88,12 +90,12 @@ public final class ModContent {
     public static final DeferredHolder<Potion, Potion> P_PROSPECTING = potion("prospecting", PROSPECTING, 120, 0);
     public static final DeferredHolder<Potion, Potion> P_MISFORTUNE = potion("misfortune", MISFORTUNE, 180, 0);
 
-    public static final DeferredHolder<Block, PoisonMushroomBlock> MUSHROOM = BLOCKS.register("poisonous_mushroom", () ->
-        new PoisonMushroomBlock(BlockBehaviour.Properties.of().noCollission().instabreak().sound(SoundType.GRASS).randomTicks()));
-    public static final DeferredHolder<Item, BlockItem> MUSHROOM_ITEM = ITEMS.register("poisonous_mushroom", () ->
-        new BlockItem(MUSHROOM.get(), new Item.Properties().food(new FoodProperties.Builder()
-            .nutrition(2).saturationModifier(0.2F).alwaysEdible()
-            .effect(() -> new MobEffectInstance(HALLUCINATION, 600), 1.0F).build())));
+    public static final DeferredHolder<Block, PoisonMushroomBlock> MUSHROOM = BLOCKS.registerBlock("poisonous_mushroom", PoisonMushroomBlock::new,
+        BlockBehaviour.Properties.of().noCollision().instabreak().sound(SoundType.GRASS).randomTicks());
+    public static final DeferredHolder<Item, BlockItem> MUSHROOM_ITEM = ITEMS.registerItem("poisonous_mushroom",
+        properties -> new BlockItem(MUSHROOM.get(), properties.food(new FoodProperties.Builder()
+            .nutrition(2).saturationModifier(0.2F).alwaysEdible().build(), Consumables.defaultFood()
+            .onConsume(new ApplyStatusEffectsConsumeEffect(new MobEffectInstance(HALLUCINATION, 600))).build())));
 
     private ModContent() {}
 

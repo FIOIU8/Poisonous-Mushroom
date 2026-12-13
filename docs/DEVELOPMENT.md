@@ -4,7 +4,7 @@
 
 ## Build and test locally
 
-Use a Java 21 JDK and run the checked-in Gradle Wrapper from the repository root. The first build needs network access for Gradle, NeoForge, and Minecraft dependencies. No system Gradle installation is needed.
+Use a Java 21 JDK and run the checked-in Gradle Wrapper from the repository root. This branch targets Minecraft 1.21.11 and builds against NeoForge 21.11.48. The first build needs network access for dependencies. No system Gradle installation is needed.
 
 | Task | macOS / Linux | Windows PowerShell |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Use a Java 21 JDK and run the checked-in Gradle Wrapper from the repository root
 | Run the graphical client smoke test | `./gradlew runClientSmoke` | `.\gradlew.bat runClientSmoke` |
 | Start the development client | `./gradlew runClient` | `.\gradlew.bat runClient` |
 
-The preview artifact is `build/libs/poisonousmushroom-0.0.1-preview.jar`. The test mod and test arena are not packaged into it. The server suite covers brewing, world generation, damage, block breaking, environmental effects, and loot. `runClientSmoke` needs a graphical session and tests behaviors such as full-screen mirroring, ore outlines through walls, and Overweight cracks. The Linux release workflow does not run the graphical test.
+The preview artifact is `build/libs/poisonousmushroom-0.0.2-preview.jar`. The test mod and test arena are not packaged into it. The server suite covers brewing, world generation, damage, block breaking, environmental effects, and loot. `runClientSmoke` needs a graphical session and uses its own world under `run/client-smoke-1.21.11` to test full-screen mirroring, ore outlines through walls, and Overweight cracks. The release workflow does not run the graphical test.
 
 For manual testing, enable commands in a development world:
 
@@ -40,15 +40,15 @@ Check mirrored inventory clicks and text, item use under Paralysis, uninterrupte
 
 The [release workflow](../.github/workflows/release.yml) builds pull requests and pushes to `main`. A push of a `v*` tag starts the same build and tests. Publication proceeds only after the tests pass and the tag matches `v` plus `mod_version` in `gradle.properties`. It attaches the tested JAR to a GitHub Release. Versions with a suffix such as `-preview` are published as pre-releases and do not become the latest stable release.
 
-For the first release, create an empty GitHub repository and add its clone URL as `origin`. Enable GitHub Actions and make sure repository or organization policy allows the release job to use its `contents: write` permission. The job uses GitHub's built-in token; no personal token or repository secret is needed.
+Enable GitHub Actions and make sure repository or organization policy allows the release job to use its `contents: write` permission. The job uses GitHub's built-in token; no personal token or repository secret is needed.
+
+For the 1.21.11 preview, confirm `origin` points to the project repository and check out the commit to publish before tagging it:
 
 ```bash
-git remote add origin 'YOUR_GITHUB_CLONE_URL'
-git push -u origin main
-git push origin v0.0.1-preview
+git tag -a v0.0.2-preview -m "Poisonous Mushroom 0.0.2-preview"
+git push origin main
+git push origin v0.0.2-preview
 ```
-
-Skip `git remote add` if `origin` already points to the right repository. The commands assume the local release tag already exists. To create it on a clone where it is missing, first confirm that the commit you want to publish is checked out, then run `git tag -a v0.0.1-preview -m "Poisonous Mushroom 0.0.1-preview"` before pushing the tag.
 
 For subsequent releases, update `mod_version`, commit it, and tag that commit with the matching `v<version>` tag. Push the branch and the specific tag. Check **Actions** for failures and **Releases** for the new JAR. Re-run a failed workflow after fixing external issues; if the tagged source itself must change, use a new version rather than moving a published tag.
 
