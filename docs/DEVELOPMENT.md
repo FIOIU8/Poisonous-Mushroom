@@ -52,4 +52,6 @@ Skip `git remote add` if `origin` already points to the right repository. The co
 
 For subsequent releases, update `mod_version`, commit it, and tag that commit with the matching `v<version>` tag. Push the branch and the specific tag. Check **Actions** for failures and **Releases** for the new JAR. Re-run a failed workflow after fixing external issues; if the tagged source itself must change, use a new version rather than moving a published tag.
 
+If a pushed tag did not trigger the release, select **Actions → Build and release → Run workflow** on `main` and enter the existing tag. This builds the tagged source, not the current tip of `main`.
+
 The mod's existing license declaration is **All Rights Reserved**. [TEMPLATE_LICENSE.txt](../TEMPLATE_LICENSE.txt) applies to the NeoForge template files, not the entire mod. Publishing the repository does not change those terms.
