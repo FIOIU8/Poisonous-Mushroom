@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "io.github.poisonousmushroom.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["FoodDataMixin", "PlayerExhaustionMixin", "EnchantmentMenuMixin", "PiglinBarterMixin", "ParalysisUseMixin"],
+  "client": ["client.MouseHandlerMixin", "client.MinecraftFrameMixin", "client.PlayerModelMixin", "client.ItemInHandRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
+

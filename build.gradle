@@ -1,0 +1,52 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+group = 'io.github.poisonousmushroom'
+version = mod_version
+base { archivesName = mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('processResources', ProcessResources).configure {
+    inputs.property('mod_version', mod_version)
+    inputs.property('neo_version', neo_version)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(mod_version: mod_version, neo_version: neo_version)
+    }
+}
+
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+neoForge {
+    version = neo_version
+    addModdingDependenciesTo(sourceSets.gameTest)
+    runs {
+        client { client(); gameDirectory = file('run/client') }
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gameTest
+            gameDirectory = file('run/client-smoke')
+            systemProperty 'poisonousmushroom.clientSmoke', 'true'
+        }
+        server { server(); gameDirectory = file('run/server'); programArgument '--nogui' }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gameTest
+            gameDirectory = file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+        }
+    }
+    mods {
+        poisonousmushroom { sourceSet sourceSets.main }
+        poisonousmushroom_tests { sourceSet sourceSets.gameTest }
+    }
+}
+
+tasks.named('check').configure { dependsOn tasks.named('gameTestClasses') }

@@ -1,0 +1,28 @@
+{
+  "parent": "minecraft:husbandry/root",
+  "display": {
+    "icon": {
+      "id": "poisonousmushroom:poisonous_mushroom"
+    },
+    "title": {
+      "translate": "advancement.poisonousmushroom.found"
+    },
+    "description": {
+      "translate": "advancement.poisonousmushroom.found.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "mushroom": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "poisonousmushroom:poisonous_mushroom"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#poisonousmushroom:grows_poisonous_mushrooms",
+  "features": "poisonousmushroom:poisonous_mushroom_patch",
+  "step": "vegetal_decoration"
+}

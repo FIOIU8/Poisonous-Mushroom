@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="poisonousmushroom"
+version="${mod_version}"
+displayName="Poisonous Mushroom"
+logoFile="poisonousmushroom.png"
+description='''
+Find a strange woodland mushroom and brew survival potions with unusual side effects.
+在林间寻找毒蘑菇，酿造改变生存玩法的药水。
+'''
+
+[[mixins]]
+config="poisonousmushroom.mixins.json"
+
+[[dependencies.poisonousmushroom]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.poisonousmushroom]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"

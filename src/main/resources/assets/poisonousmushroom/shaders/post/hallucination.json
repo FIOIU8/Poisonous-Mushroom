@@ -1,0 +1,17 @@
+{
+  "targets": [
+    "mushroom_swap"
+  ],
+  "passes": [
+    {
+      "name": "poisonousmushroom:hallucination",
+      "intarget": "minecraft:main",
+      "outtarget": "mushroom_swap"
+    },
+    {
+      "name": "blit",
+      "intarget": "mushroom_swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}
