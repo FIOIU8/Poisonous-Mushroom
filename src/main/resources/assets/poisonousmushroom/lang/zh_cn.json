@@ -1,5 +1,6 @@
 {
   "block.poisonousmushroom.poisonous_mushroom": "毒蘑菇",
+  "item.poisonousmushroom.poisonous_mushroom": "毒蘑菇",
   "advancement.poisonousmushroom.found": "怪异的林间来客",
   "advancement.poisonousmushroom.found.desc": "采到一朵毒蘑菇。可以对着空处吃，也能加入粗制的药水。",
   "effect.poisonousmushroom.hallucination": "幻觉",

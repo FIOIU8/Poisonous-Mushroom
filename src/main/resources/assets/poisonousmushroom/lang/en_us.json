@@ -1,5 +1,6 @@
 {
   "block.poisonousmushroom.poisonous_mushroom": "Poisonous Mushroom",
+  "item.poisonousmushroom.poisonous_mushroom": "Poisonous Mushroom",
   "advancement.poisonousmushroom.found": "An Unusual Find",
   "advancement.poisonousmushroom.found.desc": "Pick a poisonous mushroom. Eat it in the open, or brew it into an Awkward Potion.",
   "effect.poisonousmushroom.hallucination": "Hallucination",

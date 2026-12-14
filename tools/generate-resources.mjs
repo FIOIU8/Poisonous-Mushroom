@@ -66,8 +66,8 @@ const effects = {
   prospecting: ['Prospecting', '探矿', 'Prospecting', '探矿', '669dff', ['...##...','..####..','.##..##.','##....##','##....##','.##..##.','..####..','...##...']],
   misfortune: ['Misfortune', '霉运', 'Misfortune', '霉运', 'b47cc6', ['##....##','###..###','.######.','..####..','..####..','.######.','###..###','##....##']],
 };
-const en = { [`block.${id}.poisonous_mushroom`]: 'Poisonous Mushroom', [`advancement.${id}.found`]: 'An Unusual Find', [`advancement.${id}.found.desc`]: 'Pick a poisonous mushroom. Eat it in the open, or brew it into an Awkward Potion.' };
-const zh = { [`block.${id}.poisonous_mushroom`]: '毒蘑菇', [`advancement.${id}.found`]: '怪异的林间来客', [`advancement.${id}.found.desc`]: '采到一朵毒蘑菇。可以对着空处吃，也能加入粗制的药水。' };
+const en = { [`block.${id}.poisonous_mushroom`]: 'Poisonous Mushroom', [`item.${id}.poisonous_mushroom`]: 'Poisonous Mushroom', [`advancement.${id}.found`]: 'An Unusual Find', [`advancement.${id}.found.desc`]: 'Pick a poisonous mushroom. Eat it in the open, or brew it into an Awkward Potion.' };
+const zh = { [`block.${id}.poisonous_mushroom`]: '毒蘑菇', [`item.${id}.poisonous_mushroom`]: '毒蘑菇', [`advancement.${id}.found`]: '怪异的林间来客', [`advancement.${id}.found.desc`]: '采到一朵毒蘑菇。可以对着空处吃，也能加入粗制的药水。' };
 for (const [name, [enEffect, zhEffect, enPotion, zhPotion]] of Object.entries(effects)) {
   en[`effect.${id}.${name}`] = enEffect;
   zh[`effect.${id}.${name}`] = zhEffect;

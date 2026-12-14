@@ -1,0 +1,6 @@
+[[configurations]]
+id = 'gradle:task:["",":"]:runClient'
+name = "NeoForge Client"
+kind = "gradle"
+command = 'gradlew.bat'
+args = ["runClient"]
