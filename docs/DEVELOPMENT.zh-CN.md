@@ -13,7 +13,7 @@
 | 运行图形客户端自检 | `./gradlew runClientSmoke` | `.\gradlew.bat runClientSmoke` |
 | 启动开发客户端 | `./gradlew runClient` | `.\gradlew.bat runClient` |
 
-本分支适配 Minecraft 1.21.11，使用 NeoForge 21.11.48 构建。预览版产物为 `build/libs/poisonousmushroom-0.0.2-preview.jar`，不包含测试模组和测试场地。专用服务器测试覆盖酿造、世界生成、伤害、方块破坏、环境效果和掉落物。客户端自检需要图形环境，在 `run/client-smoke-1.21.11` 下使用独立测试世界，检查整屏镜像、隔墙探矿和超重裂纹；发布工作流不会运行这项图形测试。
+本分支适配 Minecraft 1.21.11，使用 NeoForge 21.11.48 构建。预览版产物为 `build/libs/poisonousmushroom-0.0.3-preview.jar`，不包含测试模组和测试场地。专用服务器测试覆盖酿造、世界生成、伤害、方块破坏、环境效果和掉落物。客户端自检需要图形环境，在 `run/client-smoke-1.21.11` 下使用独立测试世界，检查整屏镜像、隔墙探矿和超重裂纹；发布工作流不会运行这项图形测试。
 
 开发世界开启指令后，可以直接测试效果：
 
@@ -45,9 +45,9 @@
 发布 1.21.11 预览版时，确认 `origin` 指向项目仓库，并在创建标签前切换到要发布的提交：
 
 ```bash
-git tag -a v0.0.2-preview -m "Poisonous Mushroom 0.0.2-preview"
+git tag -a v0.0.3-preview -m "Poisonous Mushroom 0.0.3-preview"
 git push origin main
-git push origin v0.0.2-preview
+git push origin v0.0.3-preview
 ```
 
 后续发布时，修改并提交 `mod_version`，为该提交添加对应的 `v<版本>` 标签，再分别推送分支和指定标签。在工作流页面查看失败原因，到发行版页面确认附件。若只是外部服务异常，排除后可以重跑；若需要修改标签对应的源码，请发布新版本，不要移动已发布的标签。
