@@ -7,12 +7,12 @@
 A Minecraft Java Edition survival mod built around a wild mushroom with an unusual side effect. Eating it causes hallucinations. Brewing it turns that same effect into the base for potions that let you see ores through walls, change size, or set nearby blocks on fire.
 
 > [!WARNING]
-> **Preview version (`0.0.3-preview`).** Back up your world before installing the mod or upgrading an existing save to Minecraft 1.21.11. The `v0.0.1-preview` build is for Minecraft 1.21.1 only.
+> **Preview version (`0.0.4-preview`).** Back up your world before installing the mod or upgrading an existing save to Minecraft 1.21.11. The `v0.0.1-preview` build is for Minecraft 1.21.1 only.
 
 ## Installation
 
 1. Use **Minecraft Java Edition 1.21.11**, **NeoForge 21.11.48 or newer in the 21.11 series**, and **Java 21**.
-2. Use `poisonousmushroom-0.0.3-preview.jar`. Once `v0.0.3-preview` is published, it will be under **Assets** on the GitHub release page. Until then, build it from source using the developer guide below. Source archives are not installable mods.
+2. Use `poisonousmushroom-0.0.4-preview.jar`. Download it from **Assets** on the [GitHub release page](https://github.com/FIOIU8/Poisonous-Mushroom/releases/tag/v0.0.4-preview), or build it from source using the developer guide below. Source archives are not installable mods.
 3. Put the JAR in your instance's `mods/` folder. For multiplayer, install the same JAR on the server and every client. No additional content mods are required.
 
 ## Find your first mushroom

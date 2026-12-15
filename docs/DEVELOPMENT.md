@@ -13,7 +13,7 @@ Use a Java 21 JDK and run the checked-in Gradle Wrapper from the repository root
 | Run the graphical client smoke test | `./gradlew runClientSmoke` | `.\gradlew.bat runClientSmoke` |
 | Start the development client | `./gradlew runClient` | `.\gradlew.bat runClient` |
 
-The preview artifact is `build/libs/poisonousmushroom-0.0.3-preview.jar`. The test mod and test arena are not packaged into it. The server suite covers brewing, world generation, damage, block breaking, environmental effects, and loot. `runClientSmoke` needs a graphical session and uses its own world under `run/client-smoke-1.21.11` to test full-screen mirroring, ore outlines through walls, and Overweight cracks. The release workflow does not run the graphical test.
+The preview artifact is `build/libs/poisonousmushroom-0.0.4-preview.jar`. The test mod and test arena are not packaged into it. The server suite covers brewing, world generation, damage, block breaking, environmental effects, and loot. `runClientSmoke` needs a graphical session and uses its own world under `run/client-smoke-1.21.11` to test full-screen mirroring, ore outlines through walls, and Overweight cracks. The release workflow does not run the graphical test.
 
 For manual testing, enable commands in a development world:
 
@@ -45,9 +45,9 @@ Enable GitHub Actions and make sure repository or organization policy allows the
 For the 1.21.11 preview, confirm `origin` points to the project repository and check out the commit to publish before tagging it:
 
 ```bash
-git tag -a v0.0.3-preview -m "Poisonous Mushroom 0.0.3-preview"
+git tag -a v0.0.4-preview -m "Poisonous Mushroom 0.0.4-preview"
 git push origin main
-git push origin v0.0.3-preview
+git push origin v0.0.4-preview
 ```
 
 For subsequent releases, update `mod_version`, commit it, and tag that commit with the matching `v<version>` tag. Push the branch and the specific tag. Check **Actions** for failures and **Releases** for the new JAR. Re-run a failed workflow after fixing external issues; if the tagged source itself must change, use a new version rather than moving a published tag.
