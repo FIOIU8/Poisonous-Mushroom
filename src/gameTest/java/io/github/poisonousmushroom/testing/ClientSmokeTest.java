@@ -7,16 +7,14 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import io.github.poisonousmushroom.PoisonousMushroom;
+import io.github.poisonousmushroom.client.HallucinationPass;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.PostChain;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -49,13 +47,14 @@ public final class ClientSmokeTest {
         MouseHandler.class.getDeclaredMethods();
         GameRenderer.class.getDeclaredMethods();
         ItemInHandRenderer.class.getDeclaredMethods();
-        verifyPostChain(game, 16, 8);
-        verifyPostChain(game, 31, 12);
-        PoisonousMushroom.LOGGER.info("POISONOUS MUSHROOM CLIENT SMOKE PASSED: client mixins loaded and the GPU mirrored/inverted both framebuffer sizes");
+        verifyDistortion(16, 8);
+        verifyDistortion(31, 12);
+        verifyMelt();
+        PoisonousMushroom.LOGGER.info("POISONOUS MUSHROOM CLIENT SMOKE PASSED: client mixins loaded, GPU gradients and depth-aware melt verified");
         ClientWorldSmoke.start(game);
     }
 
-    private static void verifyPostChain(Minecraft game, int width, int height) {
+    private static void verifyDistortion(int width, int height) {
         TextureTarget target = new TextureTarget("Hallucination test", width, height, false);
         try (NativeImage image = new NativeImage(width, height, false); MemoryStack memory = MemoryStack.stackPush()) {
             for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
@@ -67,15 +66,61 @@ public final class ClientSmokeTest {
             checkRgb(pixel, 255, 0, 0, "source left half must be red");
             readPixels(target, width - 3, 2, 1, 1, pixel);
             checkRgb(pixel, 0, 0, 255, "source right half must be blue");
-            PostChain chain = game.getShaderManager().getPostChain(PoisonousMushroom.id("hallucination"), LevelTargetBundle.MAIN_TARGETS);
-            if (chain == null) throw new IllegalStateException("Failed loading hallucination shader");
-            chain.process(target, GraphicsResourceAllocator.UNPOOLED);
+            HallucinationPass.distort(target, 0, 0, 0, 0);
+            readPixels(target, 2, 2, 1, 1, pixel);
+            checkRgb(pixel, 255, 0, 0, "zero strength preserves the source");
+            HallucinationPass.distort(target, 0.42F, 0, 0, 0);
+            readPixels(target, 2, 2, 1, 1, pixel);
+            int green = Byte.toUnsignedInt(pixel.get(1));
+            if (green <= 10 || green >= 230) throw new IllegalStateException("Partial strength did not produce a gradient: " + green);
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(target.getColorTexture(), image);
+            HallucinationPass.distort(target, 1, 0, 0, 0);
             readPixels(target, 2, 2, 1, 1, pixel);
             checkRgb(pixel, 255, 255, 0, "blue right half must appear yellow on the left");
             readPixels(target, width - 3, 2, 1, 1, pixel);
             checkRgb(pixel, 0, 255, 255, "red left half must appear cyan on the right");
         } finally {
             target.destroyBuffers();
+        }
+    }
+
+    private static void verifyMelt() {
+        TextureTarget live = new TextureTarget("Live test scenery", 64, 48, true);
+        TextureTarget frozen = new TextureTarget("Frozen test scenery", 64, 48, false);
+        var commands = RenderSystem.getDevice().createCommandEncoder();
+        try (MemoryStack memory = MemoryStack.stackPush()) {
+            ByteBuffer pixel = memory.malloc(4);
+            commands.clearColorTexture(frozen.getColorTexture(), 0xff0000ff);
+            commands.clearColorAndDepthTextures(live.getColorTexture(), 0xffff0000, live.getDepthTexture(), 0.975);
+            HallucinationPass.melt(live, frozen, 0, 1, 3, true);
+            readPixels(live, 22, 24, 1, 1, pixel);
+            checkRgb(pixel, 0, 0, 255, "the initial hold freezes even near scenery");
+
+            commands.clearColorAndDepthTextures(live.getColorTexture(), 0xffff0000, live.getDepthTexture(), 0.975);
+            HallucinationPass.melt(live, frozen, 0.02F, 1, 3, false);
+            readPixels(live, 22, 24, 1, 1, pixel);
+            checkRgb(pixel, 255, 0, 0, "near scenery should refresh immediately after the turn");
+
+            commands.clearColorAndDepthTextures(live.getColorTexture(), 0xffff0000, live.getDepthTexture(), 1);
+            HallucinationPass.melt(live, frozen, 0.02F, 1, 3, false);
+            readPixels(live, 22, 24, 1, 1, pixel);
+            checkRgb(pixel, 0, 0, 255, "far scenery should still show the frozen frame");
+
+            commands.clearColorAndDepthTextures(live.getColorTexture(), 0xffff0000, live.getDepthTexture(), 1);
+            HallucinationPass.melt(live, frozen, 0.48F, 1, 3, false);
+            readPixels(live, 22, 45, 1, 1, pixel);
+            checkRgb(pixel, 255, 0, 0, "the melt should uncover the top of the far scenery first");
+            readPixels(live, 22, 2, 1, 1, pixel);
+            checkRgb(pixel, 0, 0, 255, "the bottom of the far scenery should melt later");
+
+            commands.clearColorAndDepthTextures(live.getColorTexture(), 0xffff0000, live.getDepthTexture(), 1);
+            HallucinationPass.melt(live, frozen, 1, 1, 3, false);
+            readPixels(live, 22, 2, 1, 1, pixel);
+            checkRgb(pixel, 255, 0, 0, "the completed melt restores even the far scenery");
+        } finally {
+            live.destroyBuffers();
+            frozen.destroyBuffers();
+            HallucinationPass.close();
         }
     }
 
@@ -108,4 +153,3 @@ public final class ClientSmokeTest {
         }
     }
 }
-

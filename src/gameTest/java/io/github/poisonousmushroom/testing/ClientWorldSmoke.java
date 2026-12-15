@@ -5,6 +5,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import io.github.poisonousmushroom.ModContent;
+import io.github.poisonousmushroom.client.HallucinationPass;
+import io.github.poisonousmushroom.client.HallucinationPresentation;
 import io.github.poisonousmushroom.PoisonousMushroom;
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
@@ -45,7 +47,7 @@ import org.lwjgl.system.MemoryStack;
 /** Small integrated-world fixture; deliberately goes through chunk/effect/crack packets and Minecraft rendering. */
 @EventBusSubscriber(modid = "poisonousmushroom_tests", value = Dist.CLIENT)
 public final class ClientWorldSmoke {
-    private enum Phase { LOADING, BASELINE, NEAR_ORE, FAR_ORE, CRACK, CLEAR_CRACK, MIRROR_SCREEN, DONE }
+    private enum Phase { LOADING, BASELINE, NEAR_ORE, FAR_ORE, CRACK, CLEAR_CRACK, MIRROR_SCREEN, WHISPER, CAMERA, CLEAR_HALLUCINATION, DONE }
     private static final String WORLD = "Potion_Render_Test";
     private static final BlockPos FEET = new BlockPos(8, -55, 8);
     private static final BlockPos FLOOR = FEET.below();
@@ -55,6 +57,10 @@ public final class ClientWorldSmoke {
     private static long deadline;
     private static int stableFrames;
     private static Field cracks;
+    private static float originalYaw;
+    private static int turnTick;
+    private static int firstClearTick;
+    private static int clientTicks;
 
     static void start(Minecraft game) {
         enter(Phase.LOADING);
@@ -74,6 +80,7 @@ public final class ClientWorldSmoke {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         if (phase == null || phase == Phase.DONE) return;
+        clientTicks++;
         Minecraft game = Minecraft.getInstance();
         if (System.nanoTime() > deadline) {
             throw new IllegalStateException("World rendering smoke test timed out in " + phase + "; stable frames=" + stableFrames);
@@ -115,6 +122,27 @@ public final class ClientWorldSmoke {
                 game.setScreen(new MirrorFixture());
                 enter(Phase.MIRROR_SCREEN);
             }
+            case CAMERA -> {
+                float yawDelta = Math.abs(net.minecraft.util.Mth.wrapDegrees(game.player.getYRot() - originalYaw));
+                if (turnTick == 0 && yawDelta >= 23 && yawDelta <= 59) turnTick = HallucinationPresentation.activeTicks();
+                if (turnTick != 0 && HallucinationPresentation.activeTicks() >= turnTick + 50) {
+                    onServer(game, player -> player.removeEffect(ModContent.HALLUCINATION));
+                    enter(Phase.CLEAR_HALLUCINATION);
+                }
+            }
+            case CLEAR_HALLUCINATION -> {
+                if (game.player.hasEffect(ModContent.HALLUCINATION)) return;
+                boolean mirror = HallucinationPass.isMirroring(game);
+                if (firstClearTick == 0) {
+                    if (!mirror) throw new IllegalStateException("Clearing hallucination immediately reset the mirror");
+                    firstClearTick = clientTicks;
+                } else if (!mirror) {
+                    if (clientTicks - firstClearTick < 15) throw new IllegalStateException("Clearing hallucination faded too quickly");
+                    enter(Phase.DONE);
+                    PoisonousMushroom.LOGGER.info("POISONOUS MUSHROOM WORLD SMOKE PASSED: mirror clicks, randomized movement, readable overlay, camera jump and fade-out");
+                    game.stop();
+                }
+            }
             default -> { }
         }
     }
@@ -147,8 +175,15 @@ public final class ClientWorldSmoke {
     }
 
     public static void afterPostEffect(Minecraft game) {
+        if (phase == Phase.WHISPER && HallucinationPresentation.activeTicks() >= 75
+            && HallucinationPresentation.shouldDrawWhispers(game, game.getDeltaTracker())) {
+            assertWhisperColor(game);
+            originalYaw = game.player.getYRot();
+            enter(Phase.CAMERA);
+            return;
+        }
         if (phase != Phase.MIRROR_SCREEN || game.player == null || !game.player.hasEffect(ModContent.HALLUCINATION)
-            || !game.player.hasEffect(ModContent.REACH)
+            || HallucinationPresentation.activeTicks() < 35 || !game.player.hasEffect(ModContent.REACH)
             || !(game.screen instanceof MirrorFixture fixture)) return;
         RenderTarget target = game.getMainRenderTarget();
         int w = target.width, h = target.height;
@@ -163,31 +198,73 @@ public final class ClientWorldSmoke {
         if (++stableFrames >= 2) {
             assertMirroredClick(game, fixture);
             game.setScreen(null); // NeoForge keyboard bindings only activate their movement context in-game.
-            assertReversedMovement(game);
+            assertRandomMovement(game);
             assertExtendedArms(game);
-            enter(Phase.DONE);
-            PoisonousMushroom.LOGGER.info("POISONOUS MUSHROOM WORLD SMOKE PASSED: ore radius, owner cracks, mirrored GUI and text, click coordinates, reversed input and Reach III arms");
-            game.stop();
+            enter(Phase.WHISPER);
         }
     }
 
-    private static void assertReversedMovement(Minecraft game) {
+    private static void assertWhisperColor(Minecraft game) {
+        var target = game.getMainRenderTarget();
+        int x = target.width / 10, y = target.height * 5 / 9;
+        int w = target.width - 2 * x, h = target.height / 4;
+        ByteBuffer pixels = org.lwjgl.system.MemoryUtil.memAlloc(w * h * 4);
+        try {
+            ClientSmokeTest.readPixels(target, x, y, w, h, pixels);
+            int textPixels = 0;
+            for (int i = 0; i < pixels.capacity(); i += 4) {
+                if (unsigned(pixels.get(i)) >= 251 && Math.abs(unsigned(pixels.get(i + 1)) - 229) <= 4
+                    && Math.abs(unsigned(pixels.get(i + 2)) - 222) <= 4) {
+                    textPixels++;
+                }
+            }
+
+            if (textPixels < 12) {
+                try (var image = new com.mojang.blaze3d.platform.NativeImage(w, h, false)) {
+                    for (int row = 0; row < h; row++) for (int col = 0; col < w; col++) {
+                        int i = (row * w + col) * 4;
+                        image.setPixel(col, h - 1 - row, 0xff000000 | (unsigned(pixels.get(i)) << 16)
+                            | (unsigned(pixels.get(i + 1)) << 8) | unsigned(pixels.get(i + 2)));
+                    }
+                    image.writeToFile(java.nio.file.Path.of("whisper-debug.png"));
+                } catch (java.io.IOException exception) {
+                    throw new IllegalStateException("Could not save whisper diagnostics", exception);
+                }
+                throw new IllegalStateException("Whispers must retain their original text color after mirroring; found " + textPixels);
+            }
+        } finally {
+            org.lwjgl.system.MemoryUtil.memFree(pixels);
+        }
+    }
+
+    private static void assertRandomMovement(Minecraft game) {
         var input = new KeyboardInput(game.options);
         var forward = game.options.keyUp;
         var right = game.options.keyRight;
         boolean wasForward = forward.isDown(), wasRight = right.isDown();
+        var directions = new java.util.HashSet<net.minecraft.world.entity.player.Input>();
         try {
-            forward.setDown(true);
+            right.setDown(false);
+            for (int i = 0; i < 64; i++) {
+                forward.setDown(false);
+                input.tick();
+                ClientHooks.onMovementInputUpdate(game.player, input);
+                forward.setDown(true);
+                input.tick();
+                ClientHooks.onMovementInputUpdate(game.player, input);
+                var held = input.keyPresses;
+                if (input.getMoveVector().lengthSquared() != 1) throw new IllegalStateException("One pressed key must produce one cardinal direction");
+                directions.add(held);
+                input.tick();
+                ClientHooks.onMovementInputUpdate(game.player, input);
+                if (!held.equals(input.keyPresses)) throw new IllegalStateException("A held key changed direction");
+            }
+            if (directions.size() != 4) throw new IllegalStateException("Repeated presses should be able to choose all four directions");
             right.setDown(true);
             input.tick();
-            var original = input.getMoveVector();
-            if (!input.keyPresses.forward() || !input.keyPresses.right() || original.x >= 0 || original.y <= 0) {
-                throw new IllegalStateException("Smoke fixture could not simulate forward and right movement");
-            }
             ClientHooks.onMovementInputUpdate(game.player, input);
-            if (!input.keyPresses.backward() || !input.keyPresses.left() || input.keyPresses.forward() || input.keyPresses.right()
-                || input.getMoveVector().x != -original.x || input.getMoveVector().y != -original.y) {
-                throw new IllegalStateException("Hallucination did not reverse both axes of keyboard movement");
+            if (Math.abs(input.getMoveVector().x) < 0.7F || Math.abs(input.getMoveVector().y) < 0.7F) {
+                throw new IllegalStateException("A second held key should produce diagonal movement");
             }
         } finally {
             forward.setDown(wasForward);

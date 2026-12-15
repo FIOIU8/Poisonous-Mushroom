@@ -19,7 +19,7 @@ A Minecraft Java Edition survival mod built around a wild mushroom with an unusu
 
 Look for purple-red mushrooms in newly generated forests, taigas, and swamps. Break one to collect it. Planted mushrooms can spread slowly on suitable soil in low light or on surfaces like mycelium and podzol. To eat one, aim away from blocks and hold the use button, even with a full hunger bar.
 
-**Motion sensitivity:** Hallucination mirrors and color-inverts the whole screen, including menus, chat, and text. Clicks follow the mirrored layout. Set **Distortion Effects** to **0%** in Minecraft's accessibility settings to disable the visual changes. Reversed movement and slower camera movement still apply; milk clears the effect.
+**Motion sensitivity.** The colors begin to shift during the last bites, then ease into a mirrored negative. The effect fades over its final two seconds and also fades when milk clears it. Each directional key press chooses a random direction and keeps it until release. Readable whispers appear after 3 seconds, sprinting stops and warping grows after 5, and movement slows after 8. Around 13–14 seconds in, the scenery may freeze and your view may lurch sideways. Hands and nearby objects keep drawing while the distant image dissolves from top to bottom. Set **Distortion Effects** to **0%** in Accessibility Settings to disable visual effects, false creatures, and forced camera turns. Randomized movement, reduced camera sensitivity, and movement penalties still apply.
 
 ## Brewing
 
@@ -27,7 +27,7 @@ Make an **Awkward Potion** with a **Nether Wart** and a **Water Bottle**, then a
 
 | Potion | Base | Ingredient | Duration | Effect |
 | --- | --- | --- | ---: | --- |
-| Hallucination | Awkward | Poisonous Mushroom | 0:30 | Reverses movement, reduces camera sensitivity to 20%, and mirrors and color-inverts the world and interface. |
+| Hallucination | Awkward | Poisonous Mushroom | 0:30 | Randomizes directional input, reduces camera sensitivity to 20%, and adds fading distortions, apparitions, and frozen scenery. |
 | Paralysis | Hallucination | Spider Eye | 0:45 | Camera sensitivity drops to 1.2%, walking speed to 10%, swim speed to 20%, and jump strength to 40%. Eating, drinking, and drawing a bow take about three times as long. |
 | Overweight | Hallucination | Iron Ingot | 1:30 | Cracks and eventually crushes the block supporting you. Walking on the same block does not reset progress; going airborne or switching blocks does. Dirt takes about 3.5 seconds, stone about 6 seconds, and obsidian about 30 seconds. |
 | Vitality | Hallucination | Bone Meal | 3:00 | Walking can fertilize up to three nearby grass or crop positions per step into a new block. |

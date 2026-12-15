@@ -13,6 +13,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -45,6 +48,9 @@ import static io.github.poisonousmushroom.ModContent.*;
 
 public final class SurvivalEvents {
     private static final Map<ServerPlayer, TrailState> TRAILS = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Integer> HALLUCINATION_TICKS = new WeakHashMap<>();
+    private static final AttributeModifier HALLUCINATION_SLOWDOWN = new AttributeModifier(
+        PoisonousMushroom.id("hallucination_slowdown"), -0.45, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     private static final int TRAIL_INTERVAL = 10;
     private static final Direction[] IGNITION_FACES = { Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN };
 
@@ -126,6 +132,7 @@ public final class SurvivalEvents {
     @SubscribeEvent
     public static void tickPlayer(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        tickHallucination(player);
         if (player.containerMenu instanceof LuckAwareMenu menu) menu.poisonousmushroom$refreshIfLuckChanged();
         boolean heavy = player.hasEffect(HEAVY);
         boolean vital = player.hasEffect(VITALITY);
@@ -153,9 +160,33 @@ public final class SurvivalEvents {
         if (fire) scorchTrail(player, trail, feet);
     }
 
+    private static void tickHallucination(ServerPlayer player) {
+        MobEffectInstance effect = player.getEffect(HALLUCINATION);
+        AttributeInstance movement = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (effect == null) {
+            HALLUCINATION_TICKS.remove(player);
+            if (movement != null) movement.removeModifier(HALLUCINATION_SLOWDOWN.id());
+            return;
+        }
+
+        int elapsed = HALLUCINATION_TICKS.merge(player, 1, Integer::sum);
+        HALLUCINATION_TICKS.put(player, elapsed);
+        if (elapsed >= HallucinationStages.SPRINT_LOCK_TICK) player.setSprinting(false);
+        if (movement != null && elapsed >= HallucinationStages.SLOWDOWN_START_TICK) {
+            if (!movement.hasModifier(HALLUCINATION_SLOWDOWN.id())) movement.addTransientModifier(HALLUCINATION_SLOWDOWN);
+        } else if (movement != null) {
+            movement.removeModifier(HALLUCINATION_SLOWDOWN.id());
+        }
+    }
+
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) clearTrail(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            clearTrail(player);
+            HALLUCINATION_TICKS.remove(player);
+            AttributeInstance movement = player.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (movement != null) movement.removeModifier(HALLUCINATION_SLOWDOWN.id());
+        }
     }
 
     @SubscribeEvent

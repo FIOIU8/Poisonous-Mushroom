@@ -1,5 +1,6 @@
 package io.github.poisonousmushroom.client;
 
+import io.github.poisonousmushroom.HallucinationStages;
 import io.github.poisonousmushroom.ModContent;
 import io.github.poisonousmushroom.PoisonousMushroom;
 import net.minecraft.client.Minecraft;
@@ -16,12 +17,16 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import net.minecraft.world.phys.Vec2;
+import java.util.Random;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 @EventBusSubscriber(modid = PoisonousMushroom.ID, value = Dist.CLIENT)
 public final class ClientEffects {
     public static final ContextKey<Float> ARM_SCALE = new ContextKey<>(PoisonousMushroom.id("arm_scale"));
+    private static final HallucinationMovement MOVEMENT = new HallucinationMovement(new Random());
     private ClientEffects() {}
 
     @SubscribeEvent
@@ -37,24 +42,39 @@ public final class ClientEffects {
                 keys = new Input(false, false, false, false, keys.jump(), keys.shift(), keys.sprint());
             }
         }
-        if (player.hasEffect(ModContent.HALLUCINATION)) {
-            scale = -scale;
-            keys = new Input(keys.backward(), keys.forward(), keys.right(), keys.left(), keys.jump(), keys.shift(), keys.sprint());
+        boolean hallucinating = player.hasEffect(ModContent.HALLUCINATION);
+        if (hallucinating) {
+            boolean sprintLocked = HallucinationPresentation.activeTicks() >= HallucinationStages.SPRINT_LOCK_TICK;
+            keys = MOVEMENT.remap(keys, sprintLocked);
+            if (sprintLocked) player.setSprinting(false);
+            Vec2 direction = new Vec2((keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
+                (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0)).normalized();
+            ((ClientInputAccessor) input).poisonousmushroom$setMoveVector(direction.scale(scale));
+        } else {
+            MOVEMENT.reset();
+            if (scale != 1) ((ClientInputAccessor) input).poisonousmushroom$setMoveVector(input.getMoveVector().scale(scale));
         }
         input.keyPresses = keys;
-        if (scale != 1) ((ClientInputAccessor) input).poisonousmushroom$setMoveVector(input.getMoveVector().scale(scale));
     }
 
     @SubscribeEvent
     public static void update(ClientTickEvent.Post event) {
         Minecraft game = Minecraft.getInstance();
-        if (!HallucinationPass.isActive(game)) HallucinationPass.close();
+        HallucinationPresentation.tick(game);
+        HallucinationPass.tick(game);
+        if (game.player == null || !game.player.hasEffect(ModContent.HALLUCINATION)) MOVEMENT.reset();
+        if (HallucinationPresentation.strength(game, net.minecraft.client.DeltaTracker.ONE) <= 0) HallucinationPass.close();
         if (game.player == null || !game.player.hasEffect(ModContent.PROSPECTING)) OreVision.reset();
     }
 
     @SubscribeEvent
     public static void renderOres(RenderLevelStageEvent.AfterEntities event) {
         OreVision.draw();
+    }
+
+    @SubscribeEvent
+    public static void extractIllusions(ExtractLevelRenderStateEvent event) {
+        HallucinationPresentation.extractIllusions(event);
     }
 
     public static double turnMultiplier(LivingEntity player) {

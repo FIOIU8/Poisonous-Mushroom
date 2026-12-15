@@ -1,5 +1,6 @@
 package io.github.poisonousmushroom.mixin.client;
 
+import io.github.poisonousmushroom.client.HallucinationOverlay;
 import io.github.poisonousmushroom.client.HallucinationPass;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,5 +15,6 @@ abstract class MinecraftFrameMixin {
     private void poisonousmushroom$transformWholeFrame(boolean tick, CallbackInfo ci) {
         Minecraft game = (Minecraft)(Object)this;
         HallucinationPass.render(game);
+        ((HallucinationOverlay) game.gameRenderer).poisonousmushroom$drawWhispers();
     }
 }

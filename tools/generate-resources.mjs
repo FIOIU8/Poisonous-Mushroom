@@ -66,8 +66,8 @@ const effects = {
   prospecting: ['Prospecting', '探矿', 'Prospecting', '探矿', '669dff', ['...##...','..####..','.##..##.','##....##','##....##','.##..##.','..####..','...##...']],
   misfortune: ['Misfortune', '霉运', 'Misfortune', '霉运', 'b47cc6', ['##....##','###..###','.######.','..####..','..####..','.######.','###..###','##....##']],
 };
-const en = { [`block.${id}.poisonous_mushroom`]: 'Poisonous Mushroom', [`item.${id}.poisonous_mushroom`]: 'Poisonous Mushroom', [`advancement.${id}.found`]: 'An Unusual Find', [`advancement.${id}.found.desc`]: 'Pick a poisonous mushroom. Eat it in the open, or brew it into an Awkward Potion.' };
-const zh = { [`block.${id}.poisonous_mushroom`]: '毒蘑菇', [`item.${id}.poisonous_mushroom`]: '毒蘑菇', [`advancement.${id}.found`]: '怪异的林间来客', [`advancement.${id}.found.desc`]: '采到一朵毒蘑菇。可以对着空处吃，也能加入粗制的药水。' };
+const en = { [`block.${id}.poisonous_mushroom`]: 'Poisonous Mushroom', [`item.${id}.poisonous_mushroom`]: 'Poisonous Mushroom', [`advancement.${id}.found`]: 'An Unusual Find', [`advancement.${id}.found.desc`]: 'Pick a poisonous mushroom. Eat it in the open, or brew it into an Awkward Potion.', 'hallucination.whisper.alone': "If the footsteps behind you stop when you do, run.", 'hallucination.whisper.behind': "It learned to breathe when you breathe.", 'hallucination.whisper.see': "A second shadow just moved.", 'hallucination.whisper.awake': "Keep your eyes open. It is counting.", 'hallucination.whisper.dont_look': "It stands where the light stops.", 'hallucination.whisper.echo': "That voice was yours." };
+const zh = { [`block.${id}.poisonous_mushroom`]: '毒蘑菇', [`item.${id}.poisonous_mushroom`]: '毒蘑菇', [`advancement.${id}.found`]: '怪异的林间来客', [`advancement.${id}.found.desc`]: '采到一朵毒蘑菇。可以对着空处吃，也能加入粗制的药水。', 'hallucination.whisper.alone': "要是身后的脚步跟着你停下，就跑。", 'hallucination.whisper.behind': "它在学你呼吸。", 'hallucination.whisper.see': "另一道影子刚刚动了。", 'hallucination.whisper.awake': "别闭眼。它在数你眨了几次。", 'hallucination.whisper.dont_look': "光照不到的地方，它就站在那里。", 'hallucination.whisper.echo': "刚才那声音，是你的。" };
 for (const [name, [enEffect, zhEffect, enPotion, zhPotion]] of Object.entries(effects)) {
   en[`effect.${id}.${name}`] = enEffect;
   zh[`effect.${id}.${name}`] = zhEffect;
@@ -91,32 +91,6 @@ json(`${data}/advancement/foraging`, {
     show_toast: true, announce_to_chat: false,
   }, criteria: { mushroom: { trigger: 'minecraft:inventory_changed', conditions: { items: [{ items: block }] } } },
 });
-
-json(`${assets}/post_effect/hallucination`, {
-  targets: { swap: {} }, passes: [
-    {
-      vertex_shader: 'minecraft:core/screenquad', fragment_shader: `${id}:post/hallucination`,
-      inputs: [{ sampler_name: 'In', target: 'minecraft:main' }], output: 'swap',
-    },
-    {
-      vertex_shader: 'minecraft:core/screenquad', fragment_shader: 'minecraft:post/blit',
-      inputs: [{ sampler_name: 'In', target: 'swap' }],
-      uniforms: { BlitConfig: [{ name: 'ColorModulate', type: 'vec4', value: [1, 1, 1, 1] }] },
-      output: 'minecraft:main',
-    },
-  ],
-});
-file(`${assets}/shaders/post/hallucination.fsh`, `#version 330
-
-uniform sampler2D InSampler;
-in vec2 texCoord;
-out vec4 fragColor;
-
-void main() {
-    vec4 scene = texture(InSampler, vec2(1.0 - texCoord.x, texCoord.y));
-    fragColor = vec4(vec3(1.0) - scene.rgb, scene.a);
-}
-`);
 
 // Deterministic indexed pixel art, encoded without third-party packages.
 function png(path, w, h, pixel) {
@@ -167,4 +141,3 @@ png(`${root}/poisonousmushroom.png`, 128, 128, (x, y) => {
   if ((bx * 71 + by * 53 + bx * by * 9) % 21 === 0) return rgba('b86191');
   return rgba(by > 12 ? '342744' : '221c32');
 });
-
